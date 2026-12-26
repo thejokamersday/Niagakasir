@@ -5,7 +5,8 @@ import {
   Trash2, Search, Camera, CheckCircle2, AlertTriangle, Printer, MessageCircle,
   Edit3, RefreshCw, Download, FileText, CreditCard, Banknote, QrCode, Clock,
   Shield, Layers, History, Copy, Check, RotateCcw, Eye, Bluetooth, Wifi, WifiOff,
-  Truck, ClipboardCheck, Tag, Megaphone, TrendingUp, TrendingDown, Percent
+  Truck, ClipboardCheck, Tag, Megaphone, TrendingUp, TrendingDown, Percent,
+  ChevronDown, ChevronUp, ExternalLink, Send, Gift, Mail, Phone
 } from 'lucide-react';
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid
@@ -189,6 +190,25 @@ const INITIAL_SETTINGS = {
   pointsPerAmount: 10000,
   printerSize: '58mm',
   printerName: 'Belum terhubung',
+  ewallets: {
+    qris: { active: true, merchantName: 'Toko Berkah Niaga', nmid: 'ID1020304050607', mdrPercent: 0.7, qrImage: '' },
+    gopay: { active: true, merchantName: 'Toko Berkah Niaga', account: '0812-9000-1122', mdrPercent: 0.7 },
+    ovo: { active: false, merchantName: 'Toko Berkah Niaga', account: '0812-9000-1122', mdrPercent: 0.7 },
+    dana: { active: true, merchantName: 'Toko Berkah Niaga', account: '0812-9000-1122', mdrPercent: 0 },
+    shopeepay: { active: false, merchantName: 'Toko Berkah Niaga', account: '0812-9000-1122', mdrPercent: 0.7 },
+    linkaja: { active: false, merchantName: 'Toko Berkah Niaga', account: '0812-9000-1122', mdrPercent: 0 },
+  },
+  onlineStore: {
+    isOpen: true,
+    slug: 'toko-berkah-niaga',
+    bio: 'Menyediakan makanan, minuman segar, sembako & layanan harian dengan harga ramah.',
+    openHours: '08.00 - 21.00 WIB',
+    flatShipping: 5000,
+    greeting: 'Halo Kak, saya mau pesan dari katalog online Toko Berkah Niaga:',
+    hiddenProductIds: [],
+  },
+  referralCode: 'NIAGA-BERKAH',
+  referralBonus: 25000,
 };
 
 // --- DATA CONTOH TAHAP 2 ---
@@ -368,6 +388,87 @@ const toDbStock = (s) => ({
 const toDoc = (row) => ({ id: row.id, data: row });
 const fromDoc = (row) => (row?.data ? { ...row.data, id: row.id } : row);
 
+// --- DATA CONTOH TAHAP 3 ---
+const INITIAL_PPOB = [
+  {
+    id: 'PPOB-2026-001',
+    date: todayISO(-1, 15),
+    category: 'Pulsa',
+    product: 'Pulsa Telkomsel 25.000',
+    targetNumber: '081234567890',
+    cost: 24800,
+    price: 27000,
+    paymentMethod: 'tunai',
+    status: 'sukses',
+    sn: 'SN8923410023',
+    note: 'Transaksi cepat',
+  },
+  {
+    id: 'PPOB-2026-002',
+    date: todayISO(0, 10),
+    category: 'Token PLN',
+    product: 'Token PLN 50.000',
+    targetNumber: '521098765432',
+    cost: 49900,
+    price: 52500,
+    paymentMethod: 'qris',
+    status: 'sukses',
+    sn: '4491-2201-8834-1102',
+    note: 'Pelanggan tetap',
+  },
+];
+
+const INITIAL_ONLINE_ORDERS = [
+  {
+    id: 'ORD-2026-001',
+    date: todayISO(0, 11),
+    customerName: 'Rina Wijaya',
+    phone: '081355667788',
+    address: 'Jl. Melati No. 12, Bandung',
+    items: [
+      { id: 'prd-1', name: 'Kopi Susu Gula Aren', qty: 2, price: 15000 },
+      { id: 'prd-3', name: 'Roti Bakar Cokelat Keju', qty: 1, price: 18000 },
+    ],
+    shippingFee: 5000,
+    total: 53000,
+    status: 'baru',
+    note: 'Es kopi jangan terlalu manis ya',
+  },
+];
+
+const INITIAL_REFERRALS = [
+  {
+    id: 'REF-001',
+    date: todayISO(-5, 14),
+    friendName: 'Warung Maju Bersama',
+    phone: '081299887766',
+    bonus: 25000,
+    status: 'berhasil',
+    note: 'Sudah aktif berjualan',
+  },
+  {
+    id: 'REF-002',
+    date: todayISO(-1, 16),
+    friendName: 'Kedai Kopi Senja',
+    phone: '085611223344',
+    bonus: 25000,
+    status: 'menunggu',
+    note: 'Menunggu transaksi pertama',
+  },
+];
+
+const INITIAL_TICKETS = [
+  {
+    id: 'TKT-001',
+    date: todayISO(-2, 9),
+    category: 'Penggunaan',
+    subject: 'Cara menampilkan logo di struk',
+    message: 'Apakah logo toko bisa otomatis muncul saat cetak struk 58mm?',
+    contact: '0812-9000-1122',
+    status: 'selesai',
+  },
+];
+
 // --- LOGO NIAGAKASIR ---
 function BrandLogo({ size = 36 }) {
   return (
@@ -418,6 +519,12 @@ export default function App() {
   const [staffList, setStaffList] = useState(saved?.staffList || INITIAL_STAFF);
   const [shifts, setShifts] = useState(saved?.shifts || INITIAL_SHIFTS);
 
+  // Tahap 3 states
+  const [ppobList, setPpobList] = useState(saved?.ppobList || INITIAL_PPOB);
+  const [onlineOrders, setOnlineOrders] = useState(saved?.onlineOrders || INITIAL_ONLINE_ORDERS);
+  const [referrals, setReferrals] = useState(saved?.referrals || INITIAL_REFERRALS);
+  const [supportTickets, setSupportTickets] = useState(saved?.supportTickets || INITIAL_TICKETS);
+
   const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type, id: Date.now() });
     setTimeout(() => {
@@ -432,10 +539,11 @@ export default function App() {
         JSON.stringify({
           user, categories, products, customers, transactions, kasbons, stockHistory, settings,
           suppliers, purchases, debts, opnames, promos, financeEntries, staffList, shifts,
+          ppobList, onlineOrders, referrals, supportTickets,
         })
       );
     } catch (e) {}
-  }, [user, categories, products, customers, transactions, kasbons, stockHistory, settings, suppliers, purchases, debts, opnames, promos, financeEntries, staffList, shifts]);
+  }, [user, categories, products, customers, transactions, kasbons, stockHistory, settings, suppliers, purchases, debts, opnames, promos, financeEntries, staffList, shifts, ppobList, onlineOrders, referrals, supportTickets]);
 
   const seedStage2Safe = useCallback(async () => {
     try {
@@ -446,6 +554,10 @@ export default function App() {
         supabase.from('promos').upsert(INITIAL_PROMOS.map(toDoc)),
         supabase.from('finance_entries').upsert(INITIAL_FINANCE.map(toDoc)),
         supabase.from('staff').upsert(INITIAL_STAFF.map(toDoc)),
+        supabase.from('ppob_transactions').upsert(INITIAL_PPOB.map(toDoc)),
+        supabase.from('online_orders').upsert(INITIAL_ONLINE_ORDERS.map(toDoc)),
+        supabase.from('referrals').upsert(INITIAL_REFERRALS.map(toDoc)),
+        supabase.from('support_tickets').upsert(INITIAL_TICKETS.map(toDoc)),
       ]);
     } catch (e) {}
   }, []);
@@ -471,6 +583,10 @@ export default function App() {
       ['finance_entries', setFinanceEntries],
       ['staff', setStaffList],
       ['shifts', setShifts],
+      ['ppob_transactions', setPpobList],
+      ['online_orders', setOnlineOrders],
+      ['referrals', setReferrals],
+      ['support_tickets', setSupportTickets],
     ];
     await Promise.all(
       tables.map(async ([table, setter]) => {
@@ -541,6 +657,7 @@ export default function App() {
     const tables = [
       'categories', 'products', 'customers', 'transactions', 'kasbons', 'stock_history', 'settings',
       'suppliers', 'purchases', 'debts', 'stock_opnames', 'promos', 'finance_entries', 'staff', 'shifts',
+      'ppob_transactions', 'online_orders', 'referrals', 'support_tickets',
     ];
     let channel = supabase.channel('niagakasir-realtime-v2');
     tables.forEach((tbl) => {
@@ -597,9 +714,13 @@ export default function App() {
     setFinanceEntries(INITIAL_FINANCE);
     setStaffList(INITIAL_STAFF);
     setShifts(INITIAL_SHIFTS);
+    setPpobList(INITIAL_PPOB);
+    setOnlineOrders(INITIAL_ONLINE_ORDERS);
+    setReferrals(INITIAL_REFERRALS);
+    setSupportTickets(INITIAL_TICKETS);
     try {
       await seedSupabaseData();
-      showToast('Data contoh Tahap 1 & 2 dikembalikan & tersinkron!');
+      showToast('Data contoh Tahap 1, 2 & 3 dikembalikan & tersinkron!');
     } catch (e) {
       dbError(e, 'reset data');
     }
@@ -660,11 +781,11 @@ export default function App() {
     {
       label: 'Fitur Tambahan (Tahap 3)',
       items: [
-        { id: 'ppob', label: 'PPOB', icon: Smartphone, stage: 'Tahap 3' },
-        { id: 'ewallet', label: 'Integrasi E-Wallet', icon: QrCode, stage: 'Tahap 3' },
-        { id: 'tokoonline', label: 'Toko Online Saya', icon: Store, stage: 'Tahap 3' },
-        { id: 'referral', label: 'Referral', icon: Share2, stage: 'Tahap 3' },
-        { id: 'bantuan', label: 'Kontak & Bantuan', icon: HelpCircle, stage: 'Tahap 3' },
+        { id: 'ppob', label: 'PPOB', icon: Smartphone },
+        { id: 'ewallet', label: 'Integrasi E-Wallet', icon: QrCode },
+        { id: 'tokoonline', label: 'Toko Online Saya', icon: Store },
+        { id: 'referral', label: 'Referral', icon: Share2 },
+        { id: 'bantuan', label: 'Kontak & Bantuan', icon: HelpCircle },
       ],
     },
   ];
@@ -950,8 +1071,91 @@ export default function App() {
           />
         )}
 
-        {['ppob', 'ewallet', 'tokoonline', 'referral', 'bantuan'].includes(activePage) && (
-          <ComingSoonPage title={currentMenuTitle} onBackToKasir={() => setActivePage('kasir')} />
+        {activePage === 'ppob' && (
+          <PpobPage
+            ppobList={ppobList}
+            setPpobList={setPpobList}
+            settings={settings}
+            upsertDoc={upsertDoc}
+            deleteDoc={deleteDoc}
+            showToast={showToast}
+          />
+        )}
+
+        {activePage === 'ewallet' && (
+          <EwalletIntegrationPage
+            settings={settings}
+            setSettings={setSettings}
+            saveSettingsToDb={async (next) => {
+              setSettings(next);
+              try {
+                const { error } = await supabase.from('settings').upsert({ id: 1, data: next });
+                if (error) dbError(error, 'pengaturan e-wallet');
+                else showToast('Pengaturan E-Wallet disimpan & tersinkron!');
+              } catch (e) {
+                dbError(e, 'pengaturan e-wallet');
+              }
+            }}
+            showToast={showToast}
+          />
+        )}
+
+        {activePage === 'tokoonline' && (
+          <OnlineStorePage
+            products={products}
+            categories={categories}
+            onlineOrders={onlineOrders}
+            setOnlineOrders={setOnlineOrders}
+            settings={settings}
+            saveSettingsToDb={async (next) => {
+              setSettings(next);
+              try {
+                const { error } = await supabase.from('settings').upsert({ id: 1, data: next });
+                if (error) dbError(error, 'pengaturan toko online');
+                else showToast('Pengaturan Toko Online disimpan & tersinkron!');
+              } catch (e) {
+                dbError(e, 'pengaturan toko online');
+              }
+            }}
+            upsertDoc={upsertDoc}
+            deleteDoc={deleteDoc}
+            showToast={showToast}
+          />
+        )}
+
+        {activePage === 'referral' && (
+          <ReferralPage
+            referrals={referrals}
+            setReferrals={setReferrals}
+            settings={settings}
+            saveSettingsToDb={async (next) => {
+              setSettings(next);
+              try {
+                const { error } = await supabase.from('settings').upsert({ id: 1, data: next });
+                if (error) dbError(error, 'kode referral');
+                else showToast('Kode Referral diperbarui!');
+              } catch (e) {
+                dbError(e, 'kode referral');
+              }
+            }}
+            upsertDoc={upsertDoc}
+            deleteDoc={deleteDoc}
+            showToast={showToast}
+          />
+        )}
+
+        {activePage === 'bantuan' && (
+          <SupportPage
+            tickets={supportTickets}
+            setTickets={setSupportTickets}
+            syncStatus={syncStatus}
+            productsCount={products.length}
+            transactionsCount={transactions.length}
+            settings={settings}
+            upsertDoc={upsertDoc}
+            deleteDoc={deleteDoc}
+            showToast={showToast}
+          />
         )}
       </main>
 
@@ -2973,15 +3177,1202 @@ function ShiftPage({ shifts, setShifts, transactions, user, upsertDoc, showToast
 }
 
 // ============================================================================
-// TAHAP 3 — PLACEHOLDER
+// TAHAP 3 — PPOB, INTEGRASI E-WALLET, TOKO ONLINE, REFERRAL, KONTAK & BANTUAN
 // ============================================================================
-function ComingSoonPage({ title, onBackToKasir }) {
+
+const PPOB_CATEGORIES = ['Pulsa', 'Paket Data', 'Token PLN', 'BPJS', 'PDAM', 'E-Money'];
+
+const PPOB_PRESETS = {
+  Pulsa: [
+    { label: 'Pulsa 10.000', cost: 10200, price: 12000 },
+    { label: 'Pulsa 25.000', cost: 24800, price: 27000 },
+    { label: 'Pulsa 50.000', cost: 49500, price: 52000 },
+    { label: 'Pulsa 100.000', cost: 98500, price: 102000 },
+  ],
+  'Paket Data': [
+    { label: 'Kuota 5GB / 30hr', cost: 28000, price: 32000 },
+    { label: 'Kuota 15GB / 30hr', cost: 52000, price: 58000 },
+    { label: 'Kuota 30GB / 30hr', cost: 78000, price: 85000 },
+  ],
+  'Token PLN': [
+    { label: 'Token PLN 20.000', cost: 20100, price: 22500 },
+    { label: 'Token PLN 50.000', cost: 49900, price: 52500 },
+    { label: 'Token PLN 100.000', cost: 99800, price: 102500 },
+  ],
+  BPJS: [
+    { label: 'Iuran BPJS Kelas 3', cost: 35000, price: 37500 },
+    { label: 'Iuran BPJS Kelas 2', cost: 100000, price: 102500 },
+    { label: 'Iuran BPJS Kelas 1', cost: 150000, price: 152500 },
+  ],
+  PDAM: [
+    { label: 'Tagihan Air PDAM', cost: 65000, price: 68000 },
+  ],
+  'E-Money': [
+    { label: 'Top-up DANA/GoPay/OVO 50.000', cost: 50500, price: 52500 },
+    { label: 'Top-up DANA/GoPay/OVO 100.000', cost: 100500, price: 102500 },
+  ],
+};
+
+function PpobPage({ ppobList, setPpobList, settings, upsertDoc, deleteDoc, showToast }) {
+  const [filterCat, setFilterCat] = useState('Semua');
+  const [search, setSearch] = useState('');
+  const [showModal, setShowModal] = useState(false);
+  const [form, setForm] = useState({
+    category: 'Pulsa',
+    product: 'Pulsa 25.000',
+    targetNumber: '',
+    cost: 24800,
+    price: 27000,
+    paymentMethod: 'tunai',
+    sn: '',
+    note: '',
+  });
+
+  const filtered = useMemo(() => {
+    return ppobList
+      .filter((item) => filterCat === 'Semua' || item.category === filterCat)
+      .filter((item) => {
+        if (!search.trim()) return true;
+        const q = search.toLowerCase();
+        return (
+          (item.targetNumber || '').toLowerCase().includes(q) ||
+          (item.product || '').toLowerCase().includes(q) ||
+          (item.id || '').toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => new Date(b.date) - new Date(a.date));
+  }, [ppobList, filterCat, search]);
+
+  const totalOmzet = ppobList.reduce((acc, i) => acc + (Number(i.price) || 0), 0);
+  const totalProfit = ppobList.reduce((acc, i) => acc + ((Number(i.price) || 0) - (Number(i.cost) || 0)), 0);
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    if (!form.targetNumber.trim()) {
+      showToast('Nomor tujuan / ID pelanggan wajib diisi.', 'error');
+      return;
+    }
+    const newTx = {
+      id: `PPOB-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`,
+      date: new Date().toISOString(),
+      category: form.category,
+      product: form.product.trim() || form.category,
+      targetNumber: form.targetNumber.trim(),
+      cost: Number(form.cost) || 0,
+      price: Number(form.price) || 0,
+      paymentMethod: form.paymentMethod,
+      status: 'sukses',
+      sn: form.sn.trim() || `SN${String(Date.now()).slice(-8)}`,
+      note: form.note.trim(),
+    };
+    setPpobList((prev) => [newTx, ...prev]);
+    await upsertDoc('ppob_transactions', newTx, 'transaksi PPOB');
+    setShowModal(false);
+    setForm({ ...form, targetNumber: '', sn: '', note: '' });
+    showToast('Transaksi PPOB berhasil dicatat & tersinkron!');
+  };
+
+  const handleDelete = async (id) => {
+    if (!confirm('Hapus riwayat transaksi PPOB ini?')) return;
+    setPpobList((prev) => prev.filter((x) => x.id !== id));
+    await deleteDoc('ppob_transactions', id);
+    showToast('Transaksi PPOB dihapus.');
+  };
+
+  const shareWA = (item) => {
+    const msg = `*STRUK PPOB - ${settings.storeName}*\nNo: ${item.id}\nProduk: ${item.product}\nTujuan: ${item.targetNumber}\nTotal: ${formatRupiah(item.price)}\nSN/Ref: ${item.sn || '-'}\nStatus: BERHASIL\n\nTerima kasih!`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+  };
+
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center max-w-lg mx-auto my-6 space-y-4">
-      <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-900 flex items-center justify-center mx-auto"><Layers className="w-7 h-7" /></div>
-      <h2 className="text-xl font-bold text-blue-950">{title}</h2>
-      <p className="text-sm text-slate-600">Menu <strong>{title}</strong> dijadwalkan untuk Tahap 3. Seluruh fitur Tahap 1 & Tahap 2 sudah aktif penuh tanpa paywall!</p>
-      <button onClick={onBackToKasir} className="px-5 py-2.5 rounded-xl bg-blue-900 text-white text-sm font-semibold">Kembali ke Layar Kasir</button>
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4">
+          <p className="text-xs text-slate-500 font-medium">Total Transaksi PPOB</p>
+          <p className="text-2xl font-bold text-blue-950 mt-1">{ppobList.length}</p>
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200 p-4">
+          <p className="text-xs text-slate-500 font-medium">Omzet PPOB</p>
+          <p className="text-2xl font-bold text-blue-900 mt-1">{formatRupiah(totalOmzet)}</p>
+        </div>
+        <div className="bg-white rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
+          <p className="text-xs text-emerald-700 font-medium">Total Margin / Laba</p>
+          <p className="text-2xl font-bold text-emerald-700 mt-1">{formatRupiah(totalProfit)}</p>
+        </div>
+      </div>
+
+      <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 text-xs text-blue-900 flex items-start gap-2.5">
+        <Smartphone className="w-4 h-4 shrink-0 mt-0.5 text-blue-800" />
+        <p>
+          Mode kasir PPOB siap mencatat <strong>Pulsa, Paket Data, Token PLN, BPJS, PDAM, dan E-Money</strong> lengkap dengan margin otomatis & struk WhatsApp. Sambungan ke server aggregator otomatis (misalnya Digiflazz) bisa ditambahkan nanti saat Anda sudah memiliki akun API.
+        </p>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari nomor HP, ID pelanggan, atau produk..."
+              className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-900/20"
+            />
+          </div>
+          <button
+            onClick={() => setShowModal(true)}
+            className="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold flex items-center justify-center gap-1.5 shrink-0"
+          >
+            <Plus className="w-4 h-4" /> Transaksi PPOB Baru
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {['Semua', ...PPOB_CATEGORIES].map((cat) => (
+            <button
+              key={cat}
+              onClick={() => setFilterCat(cat)}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                filterCat === cat
+                  ? 'bg-blue-900 text-white border-blue-900'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        <div className="divide-y divide-slate-100">
+          {filtered.length === 0 ? (
+            <p className="py-8 text-center text-sm text-slate-400">Belum ada transaksi PPOB.</p>
+          ) : (
+            filtered.map((item) => {
+              const profit = (Number(item.price) || 0) - (Number(item.cost) || 0);
+              return (
+                <div key={item.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-900 text-[11px] font-bold">{item.category}</span>
+                      <span className="font-semibold text-sm text-slate-900">{item.product}</span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Tujuan: <strong>{item.targetNumber}</strong> • {formatTanggal(item.date)} • SN: {item.sn || '-'}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between sm:justify-end gap-3">
+                    <div className="text-left sm:text-right">
+                      <p className="font-bold text-sm text-blue-950">{formatRupiah(item.price)}</p>
+                      <p className="text-[11px] text-emerald-700 font-medium">Laba {formatRupiah(profit)}</p>
+                    </div>
+                    <button
+                      onClick={() => shareWA(item)}
+                      title="Kirim struk WA"
+                      className="p-2 rounded-lg border border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(item.id)}
+                      title="Hapus"
+                      className="p-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      {showModal && (
+        <ModalWrapper title="Catat Transaksi PPOB" onClose={() => setShowModal(false)}>
+          <form onSubmit={handleSave} className="space-y-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
+              <select
+                value={form.category}
+                onChange={(e) => {
+                  const cat = e.target.value;
+                  const preset = PPOB_PRESETS[cat]?.[0];
+                  setForm({
+                    ...form,
+                    category: cat,
+                    product: preset?.label || cat,
+                    cost: preset?.cost || 0,
+                    price: preset?.price || 0,
+                  });
+                }}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+              >
+                {PPOB_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+            {PPOB_PRESETS[form.category] && (
+              <div>
+                <p className="text-[11px] text-slate-500 mb-1">Pilih Cepat:</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {PPOB_PRESETS[form.category].map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => setForm({ ...form, product: p.label, cost: p.cost, price: p.price })}
+                      className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-xs font-medium text-slate-700 border border-slate-200"
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Produk / Nominal</label>
+              <input
+                type="text"
+                value={form.product}
+                onChange={(e) => setForm({ ...form, product: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Nomor HP / No. Meter / ID Pelanggan</label>
+              <input
+                type="text"
+                value={form.targetNumber}
+                onChange={(e) => setForm({ ...form, targetNumber: e.target.value })}
+                placeholder="Contoh: 081234567890"
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                required
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Harga Modal (Rp)</label>
+                <input
+                  type="number"
+                  value={form.cost}
+                  onChange={(e) => setForm({ ...form, cost: e.target.value })}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                  min="0"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Harga Jual (Rp)</label>
+                <input
+                  type="number"
+                  value={form.price}
+                  onChange={(e) => setForm({ ...form, price: e.target.value })}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                  min="0"
+                />
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-semibold flex justify-between">
+              <span>Perkiraan Margin / Laba:</span>
+              <span>{formatRupiah((Number(form.price) || 0) - (Number(form.cost) || 0))}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Metode Bayar</label>
+                <select
+                  value={form.paymentMethod}
+                  onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                >
+                  <option value="tunai">Tunai</option>
+                  <option value="qris">QRIS / E-Wallet</option>
+                  <option value="transfer">Transfer Bank</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">No. SN / Referensi</label>
+                <input
+                  type="text"
+                  value={form.sn}
+                  onChange={(e) => setForm({ ...form, sn: e.target.value })}
+                  placeholder="Otomatis jika kosong"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                />
+              </div>
+            </div>
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-bold">
+              Simpan Transaksi PPOB
+            </button>
+          </form>
+        </ModalWrapper>
+      )}
+    </div>
+  );
+}
+
+const EWALLET_META = [
+  { key: 'qris', name: 'QRIS Statis / Dinamis', color: 'bg-blue-900 text-white', desc: 'Bisa di-scan dari semua e-wallet & m-banking' },
+  { key: 'gopay', name: 'GoPay', color: 'bg-sky-600 text-white', desc: 'Terima pembayaran pelanggan via GoPay' },
+  { key: 'ovo', name: 'OVO', color: 'bg-purple-700 text-white', desc: 'Terima pembayaran pelanggan via OVO' },
+  { key: 'dana', name: 'DANA', color: 'bg-blue-500 text-white', desc: 'Terima pembayaran pelanggan via DANA' },
+  { key: 'shopeepay', name: 'ShopeePay', color: 'bg-orange-500 text-white', desc: 'Terima pembayaran pelanggan via ShopeePay' },
+  { key: 'linkaja', name: 'LinkAja', color: 'bg-red-600 text-white', desc: 'Terima pembayaran pelanggan via LinkAja' },
+];
+
+function EwalletIntegrationPage({ settings, saveSettingsToDb, showToast }) {
+  const defaultWallets = INITIAL_SETTINGS.ewallets;
+  const [wallets, setWallets] = useState(settings.ewallets || defaultWallets);
+
+  useEffect(() => {
+    setWallets(settings.ewallets || defaultWallets);
+  }, [settings.ewallets]);
+
+  const updateWallet = (key, field, value) => {
+    setWallets((prev) => ({
+      ...prev,
+      [key]: { ...(prev[key] || {}), [field]: value },
+    }));
+  };
+
+  const handleQrUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 1024 * 1024) {
+      showToast('Ukuran gambar QRIS maksimal 1 MB.', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => updateWallet('qris', 'qrImage', reader.result);
+    reader.readAsDataURL(file);
+  };
+
+  const handleSave = () => {
+    saveSettingsToDb({ ...settings, ewallets: wallets });
+  };
+
+  const activeCount = Object.values(wallets).filter((w) => w?.active).length;
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="font-bold text-blue-950 text-base">Integrasi Pembayaran E-Wallet & QRIS</h2>
+          <p className="text-xs text-slate-500 mt-0.5">{activeCount} dari {EWALLET_META.length} kanal pembayaran sedang aktif.</p>
+        </div>
+        <button
+          onClick={handleSave}
+          className="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold flex items-center justify-center gap-1.5"
+        >
+          <Check className="w-4 h-4" /> Simpan Semua Pengaturan
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {EWALLET_META.map((meta) => {
+          const cfg = wallets[meta.key] || { active: false, merchantName: settings.storeName, account: '', mdrPercent: 0 };
+          return (
+            <div key={meta.key} className={`bg-white rounded-2xl border p-4 space-y-3 ${cfg.active ? 'border-blue-300' : 'border-slate-200'}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className={`w-11 h-11 rounded-xl flex items-center justify-center font-bold text-xs ${meta.color}`}>
+                    <QrCode className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-900">{meta.name}</h3>
+                    <p className="text-[11px] text-slate-500">{meta.desc}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => updateWallet(meta.key, 'active', !cfg.active)}
+                  className={`px-3 py-1 rounded-full text-xs font-bold transition ${
+                    cfg.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
+                  }`}
+                >
+                  {cfg.active ? 'Aktif' : 'Nonaktif'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Nama Merchant / Akun</label>
+                  <input
+                    type="text"
+                    value={cfg.merchantName || ''}
+                    onChange={(e) => updateWallet(meta.key, 'merchantName', e.target.value)}
+                    className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    {meta.key === 'qris' ? 'NMID QRIS' : 'Nomor Akun / HP'}
+                  </label>
+                  <input
+                    type="text"
+                    value={meta.key === 'qris' ? (cfg.nmid || '') : (cfg.account || '')}
+                    onChange={(e) => updateWallet(meta.key, meta.key === 'qris' ? 'nmid' : 'account', e.target.value)}
+                    className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-xl"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <div className="w-40">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Biaya MDR (%)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    value={cfg.mdrPercent ?? 0}
+                    onChange={(e) => updateWallet(meta.key, 'mdrPercent', Number(e.target.value) || 0)}
+                    className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-xl"
+                  />
+                </div>
+                {meta.key === 'qris' && (
+                  <div className="flex-1 text-right">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 text-blue-900 text-xs font-semibold cursor-pointer hover:bg-blue-100 mt-4">
+                      <Camera className="w-4 h-4" /> Unggah Gambar QRIS
+                      <input type="file" accept="image/*" onChange={handleQrUpload} className="hidden" />
+                    </label>
+                  </div>
+                )}
+              </div>
+
+              {meta.key === 'qris' && cfg.qrImage && (
+                <div className="pt-2 border-t border-slate-100 flex items-center gap-4">
+                  <img src={cfg.qrImage} alt="QRIS Toko" className="w-24 h-24 object-contain border border-slate-200 rounded-xl bg-white p-1" />
+                  <div className="text-xs text-slate-600 space-y-1">
+                    <p className="font-semibold text-blue-950">Pratinjau QRIS Toko</p>
+                    <p>Tunjukkan gambar ini ke pelanggan saat pembayaran.</p>
+                    <button
+                      type="button"
+                      onClick={() => updateWallet('qris', 'qrImage', '')}
+                      className="text-red-600 font-semibold hover:underline"
+                    >
+                      Hapus gambar
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function OnlineStorePage({ products, categories, onlineOrders, setOnlineOrders, settings, saveSettingsToDb, upsertDoc, deleteDoc, showToast }) {
+  const [tab, setTab] = useState('pengaturan');
+  const [cfg, setCfg] = useState(settings.onlineStore || INITIAL_SETTINGS.onlineStore);
+  const [cart, setCart] = useState([]);
+  const [catFilter, setCatFilter] = useState('all');
+  const [buyer, setBuyer] = useState({ name: '', phone: '', address: '', note: '' });
+
+  useEffect(() => {
+    setCfg(settings.onlineStore || INITIAL_SETTINGS.onlineStore);
+  }, [settings.onlineStore]);
+
+  const hiddenIds = Array.isArray(cfg.hiddenProductIds) ? cfg.hiddenProductIds : [];
+  const visibleProducts = products.filter((p) => !hiddenIds.includes(p.id));
+  const previewProducts = visibleProducts.filter((p) => catFilter === 'all' || p.categoryId === catFilter);
+
+  const storeUrl = `${window.location.origin}/?toko=${cfg.slug || 'toko-niagakasir'}`;
+
+  const toggleProductVisibility = (id) => {
+    const nextHidden = hiddenIds.includes(id) ? hiddenIds.filter((x) => x !== id) : [...hiddenIds, id];
+    setCfg({ ...cfg, hiddenProductIds: nextHidden });
+  };
+
+  const handleSaveCfg = () => {
+    saveSettingsToDb({ ...settings, onlineStore: cfg });
+  };
+
+  const copyLink = () => {
+    navigator.clipboard?.writeText(storeUrl);
+    showToast('Tautan katalog toko online disalin!');
+  };
+
+  const shareCatalogWA = () => {
+    const msg = `Yuk belanja di *${settings.storeName}*!\n${cfg.bio || ''}\nJam buka: ${cfg.openHours}\nLihat katalog kami: ${storeUrl}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+  };
+
+  const addToCart = (p) => {
+    setCart((prev) => {
+      const existing = prev.find((i) => i.id === p.id);
+      if (existing) return prev.map((i) => (i.id === p.id ? { ...i, qty: i.qty + 1 } : i));
+      return [...prev, { id: p.id, name: p.name, price: p.price, qty: 1 }];
+    });
+  };
+
+  const cartSubtotal = cart.reduce((acc, i) => acc + i.price * i.qty, 0);
+  const shippingFee = cart.length > 0 ? Number(cfg.flatShipping) || 0 : 0;
+  const cartTotal = cartSubtotal + shippingFee;
+
+  const submitPreviewOrder = async (e) => {
+    e.preventDefault();
+    if (cart.length === 0) {
+      showToast('Keranjang masih kosong.', 'error');
+      return;
+    }
+    if (!buyer.name.trim()) {
+      showToast('Isi nama pembeli terlebih dahulu.', 'error');
+      return;
+    }
+    const order = {
+      id: `ORD-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`,
+      date: new Date().toISOString(),
+      customerName: buyer.name.trim(),
+      phone: buyer.phone.trim(),
+      address: buyer.address.trim(),
+      note: buyer.note.trim(),
+      items: cart,
+      shippingFee,
+      total: cartTotal,
+      status: 'baru',
+    };
+    setOnlineOrders((prev) => [order, ...prev]);
+    await upsertDoc('online_orders', order, 'pesanan online');
+    const itemsText = cart.map((i) => `- ${i.name} x${i.qty} (${formatRupiah(i.price * i.qty)})`).join('\n');
+    const waMsg = `${cfg.greeting || 'Halo, saya mau pesan:'}\n${itemsText}\nOngkir: ${formatRupiah(shippingFee)}\n*Total: ${formatRupiah(cartTotal)}*\n\nNama: ${order.customerName}\nAlamat: ${order.address || '-'}\nCatatan: ${order.note || '-'}`;
+    const phoneDigits = (settings.storePhone || '').replace(/[^0-9]/g, '').replace(/^0/, '62');
+    window.open(`https://wa.me/${phoneDigits}?text=${encodeURIComponent(waMsg)}`, '_blank');
+    setCart([]);
+    setBuyer({ name: '', phone: '', address: '', note: '' });
+    setTab('pesanan');
+    showToast('Pesanan masuk berhasil dicatat!');
+  };
+
+  const updateOrderStatus = async (order, status) => {
+    const updated = { ...order, status };
+    setOnlineOrders((prev) => prev.map((o) => (o.id === order.id ? updated : o)));
+    await upsertDoc('online_orders', updated, 'status pesanan');
+    showToast(`Status pesanan diubah ke ${status}.`);
+  };
+
+  const deleteOrder = async (id) => {
+    if (!confirm('Hapus pesanan ini?')) return;
+    setOnlineOrders((prev) => prev.filter((o) => o.id !== id));
+    await deleteDoc('online_orders', id);
+    showToast('Pesanan dihapus.');
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        {[
+          { id: 'pengaturan', label: 'Pengaturan & Produk' },
+          { id: 'pesanan', label: `Pesanan Masuk (${onlineOrders.length})` },
+          { id: 'pratinjau', label: 'Pratinjau Toko Online' },
+        ].map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className={`px-4 py-2 rounded-xl text-sm font-semibold border ${
+              tab === t.id ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'pengaturan' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-blue-950 text-sm">Info Toko Online</h3>
+              <button
+                type="button"
+                onClick={() => setCfg({ ...cfg, isOpen: !cfg.isOpen })}
+                className={`px-3 py-1 rounded-full text-xs font-bold ${cfg.isOpen ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}
+              >
+                {cfg.isOpen ? 'Toko Buka' : 'Toko Tutup'}
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Slug / Alamat Katalog</label>
+              <input
+                type="text"
+                value={cfg.slug || ''}
+                onChange={(e) => setCfg({ ...cfg, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') })}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div className="flex gap-2">
+              <button type="button" onClick={copyLink} className="flex-1 py-2 px-3 rounded-xl border border-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-slate-50">
+                <Copy className="w-3.5 h-3.5" /> Salin Link
+              </button>
+              <button type="button" onClick={shareCatalogWA} className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-emerald-700">
+                <MessageCircle className="w-3.5 h-3.5" /> Bagikan WA
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Deskripsi Singkat Toko</label>
+              <textarea
+                rows={2}
+                value={cfg.bio || ''}
+                onChange={(e) => setCfg({ ...cfg, bio: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Jam Buka</label>
+                <input
+                  type="text"
+                  value={cfg.openHours || ''}
+                  onChange={(e) => setCfg({ ...cfg, openHours: e.target.value })}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Ongkir Flat (Rp)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={cfg.flatShipping ?? 0}
+                  onChange={(e) => setCfg({ ...cfg, flatShipping: Number(e.target.value) || 0 })}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                />
+              </div>
+            </div>
+            <button onClick={handleSaveCfg} className="w-full py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-bold">
+              Simpan Pengaturan Toko Online
+            </button>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+            <h3 className="font-bold text-blue-950 text-sm">Produk yang Tampil ({visibleProducts.length}/{products.length})</h3>
+            <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+              {products.map((p) => {
+                const isShown = !hiddenIds.includes(p.id);
+                return (
+                  <label key={p.id} className="py-2.5 flex items-center justify-between gap-2 cursor-pointer">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-800">{p.name}</p>
+                      <p className="text-xs text-slate-500">{formatRupiah(p.price)}</p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={isShown}
+                      onChange={() => toggleProductVisibility(p.id)}
+                      className="w-4 h-4 accent-blue-900"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'pesanan' && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 divide-y divide-slate-100">
+          {onlineOrders.length === 0 ? (
+            <p className="py-8 text-center text-sm text-slate-400">Belum ada pesanan online masuk.</p>
+          ) : (
+            onlineOrders
+              .slice()
+              .sort((a, b) => new Date(b.date) - new Date(a.date))
+              .map((o) => (
+                <div key={o.id} className="py-3.5 space-y-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm text-blue-950">{o.id}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                          o.status === 'selesai' ? 'bg-emerald-100 text-emerald-700' :
+                          o.status === 'diproses' ? 'bg-blue-100 text-blue-800' :
+                          o.status === 'batal' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'
+                        }`}>
+                          {o.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        <strong>{o.customerName}</strong> ({o.phone || '-'}) • {formatTanggal(o.date)}
+                      </p>
+                      <p className="text-xs text-slate-500">Alamat: {o.address || '-'}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-sm text-blue-950">{formatRupiah(o.total)}</span>
+                      <select
+                        value={o.status}
+                        onChange={(e) => updateOrderStatus(o, e.target.value)}
+                        className="px-2 py-1 text-xs border border-slate-200 rounded-lg"
+                      >
+                        <option value="baru">Baru</option>
+                        <option value="diproses">Diproses</option>
+                        <option value="selesai">Selesai</option>
+                        <option value="batal">Batal</option>
+                      </select>
+                      <button onClick={() => deleteOrder(o.id)} className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-2.5 text-xs text-slate-700">
+                    {(o.items || []).map((i, idx) => (
+                      <span key={idx} className="inline-block mr-3">{i.name} x{i.qty}</span>
+                    ))}
+                    {o.note && <p className="text-slate-500 mt-1">Catatan: {o.note}</p>}
+                  </div>
+                </div>
+              ))
+          )}
+        </div>
+      )}
+
+      {tab === 'pratinjau' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div className="bg-blue-950 text-white p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-lg font-bold">{settings.storeName}</h3>
+                  <p className="text-xs text-blue-200 mt-0.5">{cfg.bio}</p>
+                </div>
+                <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${cfg.isOpen ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white'}`}>
+                  {cfg.isOpen ? 'BUKA' : 'TUTUP'}
+                </span>
+              </div>
+              <p className="text-[11px] text-blue-200 mt-2">Jam buka: {cfg.openHours} • Ongkir flat: {formatRupiah(cfg.flatShipping)}</p>
+            </div>
+            <div className="p-4 space-y-3">
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  onClick={() => setCatFilter('all')}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold border ${catFilter === 'all' ? 'bg-blue-900 text-white border-blue-900' : 'border-slate-200 text-slate-600'}`}
+                >
+                  Semua
+                </button>
+                {categories.map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => setCatFilter(c.id)}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold border ${catFilter === c.id ? 'bg-blue-900 text-white border-blue-900' : 'border-slate-200 text-slate-600'}`}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {previewProducts.map((p) => (
+                  <div key={p.id} className="border border-slate-200 rounded-xl p-3 flex flex-col justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-xs text-slate-900 line-clamp-2">{p.name}</p>
+                      <p className="text-sm font-bold text-blue-900 mt-1">{formatRupiah(p.price)}</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!cfg.isOpen}
+                      onClick={() => addToCart(p)}
+                      className="w-full py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 disabled:bg-slate-300 text-white text-xs font-semibold"
+                    >
+                      + Keranjang
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <form onSubmit={submitPreviewOrder} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 h-fit">
+            <h3 className="font-bold text-blue-950 text-sm">Keranjang Pembeli ({cart.reduce((a, b) => a + b.qty, 0)})</h3>
+            {cart.length === 0 ? (
+              <p className="text-xs text-slate-400 py-4 text-center">Tambahkan produk dari katalog di samping.</p>
+            ) : (
+              <div className="space-y-2 border-b border-slate-100 pb-2">
+                {cart.map((item) => (
+                  <div key={item.id} className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-slate-800">{item.name} x{item.qty}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold">{formatRupiah(item.price * item.qty)}</span>
+                      <button type="button" onClick={() => setCart((prev) => prev.filter((x) => x.id !== item.id))} className="text-red-500">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                <div className="flex justify-between text-xs text-slate-500 pt-1">
+                  <span>Ongkir</span><span>{formatRupiah(shippingFee)}</span>
+                </div>
+                <div className="flex justify-between text-sm font-bold text-blue-950">
+                  <span>Total</span><span>{formatRupiah(cartTotal)}</span>
+                </div>
+              </div>
+            )}
+            <input type="text" placeholder="Nama Pembeli" value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl" />
+            <input type="text" placeholder="No. WhatsApp" value={buyer.phone} onChange={(e) => setBuyer({ ...buyer, phone: e.target.value })} className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl" />
+            <input type="text" placeholder="Alamat Pengiriman" value={buyer.address} onChange={(e) => setBuyer({ ...buyer, address: e.target.value })} className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl" />
+            <input type="text" placeholder="Catatan (opsional)" value={buyer.note} onChange={(e) => setBuyer({ ...buyer, note: e.target.value })} className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl" />
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+              <MessageCircle className="w-4 h-4" /> Buat Pesanan & Kirim WA
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReferralPage({ referrals, setReferrals, settings, saveSettingsToDb, upsertDoc, deleteDoc, showToast }) {
+  const [code, setCode] = useState(settings.referralCode || 'NIAGA-BERKAH');
+  const [showModal, setShowModal] = useState(false);
+  const [form, setForm] = useState({ friendName: '', phone: '', bonus: settings.referralBonus || 25000, status: 'menunggu', note: '' });
+
+  useEffect(() => {
+    setCode(settings.referralCode || 'NIAGA-BERKAH');
+  }, [settings.referralCode]);
+
+  const refLink = `${window.location.origin}/?ref=${code}`;
+  const earnedBonus = referrals.filter((r) => r.status === 'berhasil' || r.status === 'dicairkan').reduce((a, r) => a + (Number(r.bonus) || 0), 0);
+  const pendingBonus = referrals.filter((r) => r.status === 'menunggu').reduce((a, r) => a + (Number(r.bonus) || 0), 0);
+
+  const handleSaveCode = () => {
+    const clean = code.toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    setCode(clean);
+    saveSettingsToDb({ ...settings, referralCode: clean });
+  };
+
+  const shareWA = () => {
+    const msg = `Yuk pakai *NiagaKasir* untuk kelola kasir & stok toko lebih rapi! Gunakan kode referral saya *${code}* di ${refLink}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+  };
+
+  const handleAdd = async (e) => {
+    e.preventDefault();
+    if (!form.friendName.trim()) return;
+    const item = {
+      id: `REF-${String(Date.now()).slice(-4)}`,
+      date: new Date().toISOString(),
+      friendName: form.friendName.trim(),
+      phone: form.phone.trim(),
+      bonus: Number(form.bonus) || 0,
+      status: form.status,
+      note: form.note.trim(),
+    };
+    setReferrals((prev) => [item, ...prev]);
+    await upsertDoc('referrals', item, 'referral');
+    setShowModal(false);
+    setForm({ friendName: '', phone: '', bonus: settings.referralBonus || 25000, status: 'menunggu', note: '' });
+    showToast('Data referral berhasil dicatat!');
+  };
+
+  const updateStatus = async (item, status) => {
+    const updated = { ...item, status };
+    setReferrals((prev) => prev.map((r) => (r.id === item.id ? updated : r)));
+    await upsertDoc('referrals', updated, 'status referral');
+    showToast(`Status referral diubah ke ${status}.`);
+  };
+
+  const handleDelete = async (id) => {
+    if (!confirm('Hapus catatan referral ini?')) return;
+    setReferrals((prev) => prev.filter((r) => r.id !== id));
+    await deleteDoc('referrals', id);
+    showToast('Referral dihapus.');
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-blue-950 text-white rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-xs text-blue-200 font-semibold flex items-center gap-1.5"><Gift className="w-4 h-4" /> Program Ajak Teman NiagaKasir</p>
+          <h2 className="text-xl font-bold">Bagikan Kode Referral Toko Anda</h2>
+          <p className="text-xs text-blue-100">Catat setiap teman UMKM yang Anda ajak dan pantau bonusnya di satu tempat.</p>
+        </div>
+        <div className="bg-white/10 border border-white/20 rounded-2xl p-3 space-y-2 min-w-[260px]">
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              className="flex-1 px-3 py-1.5 rounded-xl bg-white text-blue-950 font-bold text-sm"
+            />
+            <button onClick={handleSaveCode} className="px-3 py-1.5 rounded-xl bg-blue-500 hover:bg-blue-400 text-white text-xs font-bold">
+              Simpan
+            </button>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={() => { navigator.clipboard?.writeText(refLink); showToast('Tautan referral disalin!'); }} className="flex-1 py-1.5 rounded-lg bg-white text-blue-950 text-xs font-bold flex items-center justify-center gap-1">
+              <Copy className="w-3.5 h-3.5" /> Salin Link
+            </button>
+            <button onClick={shareWA} className="flex-1 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-1">
+              <MessageCircle className="w-3.5 h-3.5" /> Bagikan WA
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4">
+          <p className="text-xs text-slate-500">Total Teman Diajak</p>
+          <p className="text-2xl font-bold text-blue-950 mt-1">{referrals.length}</p>
+        </div>
+        <div className="bg-white rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
+          <p className="text-xs text-emerald-700">Bonus Berhasil / Cair</p>
+          <p className="text-2xl font-bold text-emerald-700 mt-1">{formatRupiah(earnedBonus)}</p>
+        </div>
+        <div className="bg-white rounded-2xl border border-amber-200 bg-amber-50/40 p-4">
+          <p className="text-xs text-amber-700">Menunggu Konfirmasi</p>
+          <p className="text-2xl font-bold text-amber-700 mt-1">{formatRupiah(pendingBonus)}</p>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-blue-950 text-sm">Riwayat Referral</h3>
+          <button onClick={() => setShowModal(true)} className="px-3.5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1.5">
+            <Plus className="w-4 h-4" /> Catat Referral
+          </button>
+        </div>
+        <div className="divide-y divide-slate-100">
+          {referrals.length === 0 ? (
+            <p className="py-6 text-center text-sm text-slate-400">Belum ada data referral.</p>
+          ) : (
+            referrals.map((r) => (
+              <div key={r.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-sm text-slate-900">{r.friendName}</p>
+                  <p className="text-xs text-slate-500">{r.phone || '-'} • {formatTanggal(r.date)} {r.note ? `• ${r.note}` : ''}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-sm text-blue-950">{formatRupiah(r.bonus)}</span>
+                  <select
+                    value={r.status}
+                    onChange={(e) => updateStatus(r, e.target.value)}
+                    className="px-2 py-1 text-xs border border-slate-200 rounded-lg"
+                  >
+                    <option value="menunggu">Menunggu</option>
+                    <option value="berhasil">Berhasil</option>
+                    <option value="dicairkan">Dicairkan</option>
+                  </select>
+                  <button onClick={() => handleDelete(r.id)} className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {showModal && (
+        <ModalWrapper title="Catat Referral Baru" onClose={() => setShowModal(false)}>
+          <form onSubmit={handleAdd} className="space-y-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Teman / Toko</label>
+              <input type="text" required value={form.friendName} onChange={(e) => setForm({ ...form, friendName: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">No. WhatsApp</label>
+              <input type="text" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Nominal Bonus (Rp)</label>
+                <input type="number" min="0" value={form.bonus} onChange={(e) => setForm({ ...form, bonus: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+                <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
+                  <option value="menunggu">Menunggu</option>
+                  <option value="berhasil">Berhasil</option>
+                  <option value="dicairkan">Dicairkan</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Catatan</label>
+              <input type="text" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+            </div>
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-bold">
+              Simpan Referral
+            </button>
+          </form>
+        </ModalWrapper>
+      )}
+    </div>
+  );
+}
+
+const FAQ_ITEMS = [
+  {
+    q: 'Apakah data saya aman jika internet putus sebentar?',
+    a: 'Ya. NiagaKasir otomatis menyimpan cadangan di penyimpanan lokal browser (mode Lokal) dan kembali menyinkronkan ke Supabase saat internet normal.',
+  },
+  {
+    q: 'Bagaimana cara mengaktifkan pembayaran QRIS di toko?',
+    a: 'Buka menu Integrasi E-Wallet, aktifkan QRIS, masukkan NMID merchant, lalu unggah gambar QRIS toko Anda dan tekan Simpan Semua Pengaturan.',
+  },
+  {
+    q: 'Bagaimana cara membagikan katalog Toko Online ke pelanggan?',
+    a: 'Buka menu Toko Online Saya, pilih produk yang ingin ditampilkan, tekan Simpan, lalu gunakan tombol Salin Link atau Bagikan WA.',
+  },
+  {
+    q: 'Apakah ada batasan fitur atau versi berbayar?',
+    a: 'Tidak ada. Seluruh fitur Tahap 1, Tahap 2, dan Tahap 3 di NiagaKasir terbuka penuh tanpa paywall.',
+  },
+  {
+    q: 'Bagaimana cara mengganti printer struk thermal?',
+    a: 'Masuk ke menu Pengaturan untuk memilih ukuran kertas (58mm atau 80mm) serta mengatur header dan footer struk.',
+  },
+];
+
+function SupportPage({ tickets, setTickets, syncStatus, productsCount, transactionsCount, settings, upsertDoc, deleteDoc, showToast }) {
+  const [openFaq, setOpenFaq] = useState(0);
+  const [form, setForm] = useState({ category: 'Penggunaan', subject: '', message: '', contact: settings.storePhone || '' });
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!form.subject.trim() || !form.message.trim()) {
+      showToast('Subjek dan pesan wajib diisi.', 'error');
+      return;
+    }
+    const ticket = {
+      id: `TKT-${String(Date.now()).slice(-4)}`,
+      date: new Date().toISOString(),
+      category: form.category,
+      subject: form.subject.trim(),
+      message: form.message.trim(),
+      contact: form.contact.trim(),
+      status: 'terkirim',
+    };
+    setTickets((prev) => [ticket, ...prev]);
+    await upsertDoc('support_tickets', ticket, 'tiket bantuan');
+    setForm({ ...form, subject: '', message: '' });
+    showToast('Pesan bantuan terkirim & tersimpan!');
+  };
+
+  const handleDelete = async (id) => {
+    if (!confirm('Hapus tiket bantuan ini?')) return;
+    setTickets((prev) => prev.filter((t) => t.id !== id));
+    await deleteDoc('support_tickets', id);
+    showToast('Tiket dihapus.');
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3">
+          <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${syncStatus === 'online' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+            {syncStatus === 'online' ? <Wifi className="w-5 h-5" /> : <WifiOff className="w-5 h-5" />}
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-500">Status Database</p>
+            <p className="font-bold text-sm text-slate-900">{syncStatus === 'online' ? 'Tersinkron Supabase' : 'Mode Lokal'}</p>
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200 p-4">
+          <p className="text-[11px] text-slate-500">Versi Aplikasi</p>
+          <p className="font-bold text-sm text-blue-950 mt-0.5">NiagaKasir v3.0 (Lengkap)</p>
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200 p-4">
+          <p className="text-[11px] text-slate-500">Ringkasan Data</p>
+          <p className="font-bold text-sm text-blue-950 mt-0.5">{productsCount} produk • {transactionsCount} transaksi</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+            <h3 className="font-bold text-blue-950 text-sm">Pertanyaan Umum (FAQ)</h3>
+            <div className="divide-y divide-slate-100">
+              {FAQ_ITEMS.map((item, idx) => (
+                <div key={idx} className="py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(openFaq === idx ? -1 : idx)}
+                    className="w-full flex items-center justify-between gap-2 text-left text-sm font-semibold text-slate-800"
+                  >
+                    <span>{item.q}</span>
+                    {openFaq === idx ? <ChevronUp className="w-4 h-4 shrink-0 text-blue-900" /> : <ChevronDown className="w-4 h-4 shrink-0 text-slate-400" />}
+                  </button>
+                  {openFaq === idx && <p className="text-xs text-slate-600 mt-2 leading-relaxed">{item.a}</p>}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+            <h3 className="font-bold text-blue-950 text-sm">Kontak Cepat</h3>
+            <a
+              href={`https://wa.me/6281290001122?text=${encodeURIComponent(`Halo tim NiagaKasir, saya dari ${settings.storeName} butuh bantuan.`)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center justify-between p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold hover:bg-emerald-100"
+            >
+              <span className="flex items-center gap-2"><MessageCircle className="w-4 h-4" /> WhatsApp Bantuan</span>
+              <ExternalLink className="w-4 h-4" />
+            </a>
+            <a
+              href="mailto:bantuan@niagakasir.id"
+              className="flex items-center justify-between p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-sm font-semibold hover:bg-blue-100"
+            >
+              <span className="flex items-center gap-2"><Mail className="w-4 h-4" /> bantuan@niagakasir.id</span>
+              <ExternalLink className="w-4 h-4" />
+            </a>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+            <h3 className="font-bold text-blue-950 text-sm">Kirim Pesan / Tiket Bantuan</h3>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+                <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
+                  <option value="Penggunaan">Penggunaan</option>
+                  <option value="Sinkronisasi">Sinkronisasi Data</option>
+                  <option value="Laporan">Laporan & Keuangan</option>
+                  <option value="Saran">Saran Fitur</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Kontak Balasan</label>
+                <input type="text" value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Subjek</label>
+              <input type="text" required value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Contoh: Tanya cara cetak struk Bluetooth" className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Pesan</label>
+              <textarea rows={3} required value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="Ceritakan kendala atau pertanyaan Anda..." className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+            </div>
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-bold flex items-center justify-center gap-1.5">
+              <Send className="w-4 h-4" /> Kirim Tiket Bantuan
+            </button>
+          </form>
+
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+            <h3 className="font-bold text-blue-950 text-sm">Riwayat Tiket ({tickets.length})</h3>
+            <div className="divide-y divide-slate-100 max-h-60 overflow-y-auto">
+              {tickets.length === 0 ? (
+                <p className="py-4 text-center text-xs text-slate-400">Belum ada tiket bantuan.</p>
+              ) : (
+                tickets.map((t) => (
+                  <div key={t.id} className="py-2.5 flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-xs text-slate-900">{t.subject}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${t.status === 'selesai' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-800'}`}>
+                          {t.status}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">{t.message}</p>
+                    </div>
+                    <button onClick={() => handleDelete(t.id)} className="p-1 text-red-500 hover:bg-red-50 rounded-lg">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
