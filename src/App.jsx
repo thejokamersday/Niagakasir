@@ -1,17 +1,18 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Menu, X, ShoppingCart, Package, Users, BookOpen, BarChart3, Settings,
   Smartphone, Wallet, Share2, Store, HelpCircle, LogOut, Plus, Minus,
   Trash2, Search, Camera, CheckCircle2, AlertTriangle, Printer, MessageCircle,
   Edit3, RefreshCw, Download, FileText, CreditCard, Banknote, QrCode, Clock,
-  Shield, Layers, History, Copy, Check, RotateCcw, Eye, Bluetooth
+  Shield, Layers, History, Copy, Check, RotateCcw, Eye, Bluetooth, Wifi, WifiOff
 } from 'lucide-react';
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid
 } from 'recharts';
+import { supabase } from './supabaseClient';
 
 // --- KONSTANTA & FORMATTER INDONESIA ---
-const STORAGE_KEY = 'niagakasir_pos_v1';
+const STORAGE_KEY = 'niagakasir_pos_v2_cache';
 
 const formatRupiah = (angka) => {
   const num = Number(angka) || 0;
@@ -165,6 +166,107 @@ const INITIAL_SETTINGS = {
   printerName: 'Belum terhubung',
 };
 
+// --- MAPPER DATABASE SUPABASE (snake_case <-> camelCase) ---
+const fromDbProduct = (r) => ({
+  id: r.id,
+  name: r.name,
+  sku: r.sku || '',
+  price: Number(r.price) || 0,
+  cost: Number(r.cost) || 0,
+  stock: Number(r.stock) || 0,
+  unit: r.unit || 'pcs',
+  categoryId: r.category_id || '',
+  type: r.type || 'barang',
+  photo: r.photo || '',
+});
+
+const toDbProduct = (p) => ({
+  id: p.id,
+  name: p.name,
+  sku: p.sku || '',
+  price: Number(p.price) || 0,
+  cost: Number(p.cost) || 0,
+  stock: Number(p.stock) || 0,
+  unit: p.unit || 'pcs',
+  category_id: p.categoryId || null,
+  type: p.type || 'barang',
+  photo: p.photo || '',
+});
+
+const fromDbTx = (r) => ({
+  id: r.id,
+  date: r.date,
+  cashier: r.cashier || '',
+  customerId: r.customer_id || '',
+  customerName: r.customer_name || 'Pelanggan Umum',
+  paymentMethod: r.payment_method || 'tunai',
+  cashReceived: Number(r.cash_received) || 0,
+  change: Number(r.change_amount) || 0,
+  total: Number(r.total) || 0,
+  totalCost: Number(r.total_cost) || 0,
+  status: r.status || 'selesai',
+  items: Array.isArray(r.items) ? r.items : [],
+});
+
+const toDbTx = (t) => ({
+  id: t.id,
+  date: t.date,
+  cashier: t.cashier || '',
+  customer_id: t.customerId || '',
+  customer_name: t.customerName || 'Pelanggan Umum',
+  payment_method: t.paymentMethod || 'tunai',
+  cash_received: Number(t.cashReceived) || 0,
+  change_amount: Number(t.change) || 0,
+  total: Number(t.total) || 0,
+  total_cost: Number(t.totalCost) || 0,
+  status: t.status || 'selesai',
+  items: t.items || [],
+});
+
+const fromDbKasbon = (r) => ({
+  id: r.id,
+  customerId: r.customer_id || '',
+  customerName: r.customer_name || '',
+  transactionId: r.transaction_id || '',
+  date: r.date,
+  totalAmount: Number(r.total_amount) || 0,
+  paidAmount: Number(r.paid_amount) || 0,
+  note: r.note || '',
+  payments: Array.isArray(r.payments) ? r.payments : [],
+});
+
+const toDbKasbon = (k) => ({
+  id: k.id,
+  customer_id: k.customerId || '',
+  customer_name: k.customerName || '',
+  transaction_id: k.transactionId || '',
+  date: k.date,
+  total_amount: Number(k.totalAmount) || 0,
+  paid_amount: Number(k.paidAmount) || 0,
+  note: k.note || '',
+  payments: k.payments || [],
+});
+
+const fromDbStock = (r) => ({
+  id: r.id,
+  date: r.date,
+  productId: r.product_id || '',
+  productName: r.product_name || '',
+  change: Number(r.change) || 0,
+  type: r.type || 'masuk',
+  note: r.note || '',
+});
+
+const toDbStock = (s) => ({
+  id: s.id,
+  date: s.date,
+  product_id: s.productId || '',
+  product_name: s.productName || '',
+  change: Number(s.change) || 0,
+  type: s.type || 'masuk',
+  note: s.note || '',
+});
+
 // --- LOGO NIAGAKASIR ---
 function BrandLogo({ size = 36 }) {
   return (
@@ -196,6 +298,7 @@ export default function App() {
   const [activePage, setActivePage] = useState('kasir');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [toast, setToast] = useState(null);
+  const [syncStatus, setSyncStatus] = useState('loading'); // 'loading' | 'online' | 'offline'
 
   const [categories, setCategories] = useState(saved?.categories || INITIAL_CATEGORIES);
   const [products, setProducts] = useState(saved?.products || INITIAL_PRODUCTS);
@@ -205,6 +308,14 @@ export default function App() {
   const [stockHistory, setStockHistory] = useState(saved?.stockHistory || INITIAL_STOCK_HISTORY);
   const [settings, setSettings] = useState(saved?.settings || INITIAL_SETTINGS);
 
+  const showToast = useCallback((message, type = 'success') => {
+    setToast({ message, type, id: Date.now() });
+    setTimeout(() => {
+      setToast((prev) => (prev && Date.now() - prev.id >= 2900 ? null : prev));
+    }, 3000);
+  }, []);
+
+  // Simpan cache lokal sebagai cadangan
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -221,18 +332,112 @@ export default function App() {
         })
       );
     } catch (e) {
-      // ignore storage quota restrictions
+      // ignore storage quota errors
     }
   }, [user, categories, products, customers, transactions, kasbons, stockHistory, settings]);
 
-  const showToast = (message, type = 'success') => {
-    setToast({ message, type, id: Date.now() });
-    setTimeout(() => {
-      setToast((prev) => (prev && Date.now() - prev.id >= 2900 ? null : prev));
-    }, 3000);
+  // Seed data contoh ke Supabase bila database masih kosong
+  const seedSupabaseData = useCallback(async () => {
+    await supabase.from('categories').upsert(INITIAL_CATEGORIES);
+    await supabase.from('products').upsert(INITIAL_PRODUCTS.map(toDbProduct));
+    await supabase.from('customers').upsert(INITIAL_CUSTOMERS);
+    await supabase.from('transactions').upsert(INITIAL_TRANSACTIONS.map(toDbTx));
+    await supabase.from('kasbons').upsert(INITIAL_KASBON.map(toDbKasbon));
+    await supabase.from('stock_history').upsert(INITIAL_STOCK_HISTORY.map(toDbStock));
+    await supabase.from('settings').upsert({ id: 1, data: INITIAL_SETTINGS });
+  }, []);
+
+  // Ambil seluruh data terbaru dari Supabase
+  const fetchAllFromSupabase = useCallback(async (allowSeed = false) => {
+    try {
+      const [catRes, prdRes, custRes, txRes, ksbRes, stkRes, setRes] = await Promise.all([
+        supabase.from('categories').select('*'),
+        supabase.from('products').select('*'),
+        supabase.from('customers').select('*'),
+        supabase.from('transactions').select('*').order('date', { ascending: false }),
+        supabase.from('kasbons').select('*').order('date', { ascending: false }),
+        supabase.from('stock_history').select('*').order('date', { ascending: false }),
+        supabase.from('settings').select('*').eq('id', 1).maybeSingle(),
+      ]);
+
+      const anyError =
+        catRes.error || prdRes.error || custRes.error ||
+        txRes.error || ksbRes.error || stkRes.error || setRes.error;
+
+      if (anyError) {
+        console.error('Supabase fetch error:', anyError);
+        setSyncStatus('offline');
+        return;
+      }
+
+      const isBrandNewDb =
+        allowSeed &&
+        (catRes.data?.length || 0) === 0 &&
+        (prdRes.data?.length || 0) === 0 &&
+        (custRes.data?.length || 0) === 0;
+
+      if (isBrandNewDb) {
+        await seedSupabaseData();
+        setCategories(INITIAL_CATEGORIES);
+        setProducts(INITIAL_PRODUCTS);
+        setCustomers(INITIAL_CUSTOMERS);
+        setTransactions(INITIAL_TRANSACTIONS);
+        setKasbons(INITIAL_KASBON);
+        setStockHistory(INITIAL_STOCK_HISTORY);
+        setSettings(INITIAL_SETTINGS);
+        setSyncStatus('online');
+        return;
+      }
+
+      if (catRes.data) setCategories(catRes.data);
+      if (prdRes.data) setProducts(prdRes.data.map(fromDbProduct));
+      if (custRes.data) setCustomers(custRes.data);
+      if (txRes.data) setTransactions(txRes.data.map(fromDbTx));
+      if (ksbRes.data) setKasbons(ksbRes.data.map(fromDbKasbon));
+      if (stkRes.data) setStockHistory(stkRes.data.map(fromDbStock));
+      if (setRes.data?.data && Object.keys(setRes.data.data).length > 0) {
+        setSettings({ ...INITIAL_SETTINGS, ...setRes.data.data });
+      }
+      setSyncStatus('online');
+    } catch (err) {
+      console.error('Supabase connection error:', err);
+      setSyncStatus('offline');
+    }
+  }, [seedSupabaseData]);
+
+  // Koneksi awal & Realtime Subscription antar HP
+  useEffect(() => {
+    fetchAllFromSupabase(true);
+
+    const channel = supabase
+      .channel('niagakasir-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, () => fetchAllFromSupabase(false))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => fetchAllFromSupabase(false))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'customers' }, () => fetchAllFromSupabase(false))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions' }, () => fetchAllFromSupabase(false))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'kasbons' }, () => fetchAllFromSupabase(false))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'stock_history' }, () => fetchAllFromSupabase(false))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, () => fetchAllFromSupabase(false))
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [fetchAllFromSupabase]);
+
+  // --- HELPER SIMPAN KE SUPABASE ---
+  const dbError = (err, label) => {
+    if (err) {
+      console.error(label, err);
+      showToast(`Gagal sinkron ${label}. Cek koneksi internet.`, 'error');
+      setSyncStatus('offline');
+      return true;
+    }
+    setSyncStatus('online');
+    return false;
   };
 
-  const handleResetDemoData = () => {
+  const handleResetDemoData = async () => {
     setCategories(INITIAL_CATEGORIES);
     setProducts(INITIAL_PRODUCTS);
     setCustomers(INITIAL_CUSTOMERS);
@@ -240,12 +445,18 @@ export default function App() {
     setKasbons(INITIAL_KASBON);
     setStockHistory(INITIAL_STOCK_HISTORY);
     setSettings(INITIAL_SETTINGS);
-    showToast('Data contoh berhasil dikembalikan seperti semula.');
+    try {
+      await seedSupabaseData();
+      showToast('Data contoh berhasil dikembalikan & disinkronkan ke Supabase.');
+    } catch (e) {
+      dbError(e, 'reset data');
+    }
   };
 
   if (!user) {
     return (
       <LoginScreen
+        syncStatus={syncStatus}
         onLogin={(loggedInUser) => {
           setUser(loggedInUser);
           setActivePage('kasir');
@@ -316,13 +527,29 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => fetchAllFromSupabase(false)}
+              title="Segarkan data dari Supabase"
+              className={`flex items-center gap-1 text-[11px] px-2 py-1 rounded-full font-medium border ${
+                syncStatus === 'online'
+                  ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                  : syncStatus === 'loading'
+                  ? 'bg-blue-800 border-blue-700 text-blue-200'
+                  : 'bg-amber-500/20 border-amber-400/40 text-amber-200'
+              }`}
+            >
+              {syncStatus === 'online' ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+              <span className="hidden sm:inline">
+                {syncStatus === 'online' ? 'Tersinkron' : syncStatus === 'loading' ? 'Memuat...' : 'Lokal'}
+              </span>
+            </button>
             {lowStockCount > 0 && (
               <button
                 onClick={() => setActivePage('manajemen')}
-                className="hidden sm:flex items-center gap-1.5 bg-amber-500/20 border border-amber-400/40 text-amber-200 px-2.5 py-1 rounded-full text-xs font-medium hover:bg-amber-500/30"
+                className="hidden md:flex items-center gap-1.5 bg-amber-500/20 border border-amber-400/40 text-amber-200 px-2.5 py-1 rounded-full text-xs font-medium hover:bg-amber-500/30"
               >
                 <AlertTriangle className="w-3.5 h-3.5" />
-                <span>{lowStockCount} Stok Menipis</span>
+                <span>{lowStockCount} Menipis</span>
               </button>
             )}
             <span className="text-xs bg-blue-800 text-blue-100 px-2.5 py-1 rounded-full font-medium">
@@ -345,7 +572,9 @@ export default function App() {
                 <BrandLogo size={36} />
                 <div>
                   <div className="font-bold text-base">NiagaKasir</div>
-                  <div className="text-xs text-blue-200">{user.name} ({user.role === 'pemilik' ? 'Pemilik' : 'Kasir'})</div>
+                  <div className="text-xs text-blue-200">
+                    {user.name} ({user.role === 'pemilik' ? 'Pemilik' : 'Kasir'})
+                  </div>
                 </div>
               </div>
               <button
@@ -403,7 +632,8 @@ export default function App() {
 
             <div className="p-3 border-t border-slate-200">
               <button
-                onClick={() => {
+                onClick={async () => {
+                  try { await supabase.auth.signOut(); } catch (e) {}
                   setUser(null);
                   setDrawerOpen(false);
                 }}
@@ -434,6 +664,7 @@ export default function App() {
             settings={settings}
             user={user}
             showToast={showToast}
+            dbError={dbError}
           />
         )}
 
@@ -451,6 +682,7 @@ export default function App() {
             stockHistory={stockHistory}
             setStockHistory={setStockHistory}
             showToast={showToast}
+            dbError={dbError}
           />
         )}
 
@@ -460,6 +692,7 @@ export default function App() {
             setKasbons={setKasbons}
             customers={customers}
             showToast={showToast}
+            dbError={dbError}
           />
         )}
 
@@ -467,7 +700,6 @@ export default function App() {
           <LaporanPage
             transactions={transactions}
             products={products}
-            categories={categories}
             settings={settings}
             showToast={showToast}
           />
@@ -479,12 +711,12 @@ export default function App() {
             setSettings={setSettings}
             onResetDemo={handleResetDemoData}
             showToast={showToast}
+            dbError={dbError}
           />
         )}
 
         {['keuangan', 'staff', 'shift', 'ppob', 'ewallet', 'tokoonline', 'referral', 'bantuan'].includes(activePage) && (
           <ComingSoonPage
-            pageId={activePage}
             title={currentMenuTitle}
             onBackToKasir={() => setActivePage('kasir')}
           />
@@ -507,17 +739,38 @@ export default function App() {
 }
 
 // ============================================================================
-// 1. HALAMAN LOGIN
+// 1. HALAMAN LOGIN (MENDUKUNG SUPABASE AUTH & AKUN CONTOH)
 // ============================================================================
-function LoginScreen({ onLogin }) {
+function LoginScreen({ onLogin, syncStatus }) {
   const [email, setEmail] = useState('pemilik@niagakasir.id');
   const [password, setPassword] = useState('pemilik123');
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setLoading(true);
     const em = email.trim().toLowerCase();
+
+    try {
+      const { data, error: authErr } = await supabase.auth.signInWithPassword({
+        email: em,
+        password,
+      });
+      if (!authErr && data?.user) {
+        onLogin({
+          email: data.user.email,
+          name: data.user.user_metadata?.name || em.split('@')[0],
+          role: data.user.user_metadata?.role || (em.includes('kasir') ? 'kasir' : 'pemilik'),
+        });
+        setLoading(false);
+        return;
+      }
+    } catch (err) {
+      // fallback ke login akun contoh lokal bila belum ada user di Supabase Auth
+    }
+
     if (em === 'pemilik@niagakasir.id' && password === 'pemilik123') {
       onLogin({ email: em, name: 'Pemilik Toko', role: 'pemilik' });
     } else if (em === 'kasir@niagakasir.id' && password === 'kasir123') {
@@ -531,6 +784,7 @@ function LoginScreen({ onLogin }) {
     } else {
       setError('Masukkan email yang valid dan kata sandi minimal 4 karakter.');
     }
+    setLoading(false);
   };
 
   return (
@@ -542,6 +796,21 @@ function LoginScreen({ onLogin }) {
           </div>
           <h1 className="text-2xl font-bold tracking-tight">NiagaKasir</h1>
           <p className="text-sm text-blue-200 mt-1">Aplikasi Kasir Mudah & Lengkap untuk UMKM</p>
+          <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 rounded-full bg-blue-900/80 text-blue-100">
+            {syncStatus === 'online' ? (
+              <>
+                <Wifi className="w-3 h-3 text-emerald-400" />
+                <span>Terhubung ke Supabase</span>
+              </>
+            ) : syncStatus === 'loading' ? (
+              <span>Menghubungkan database...</span>
+            ) : (
+              <>
+                <WifiOff className="w-3 h-3 text-amber-400" />
+                <span>Mode Lokal (offline)</span>
+              </>
+            )}
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
@@ -578,9 +847,10 @@ function LoginScreen({ onLogin }) {
 
           <button
             type="submit"
-            className="w-full py-3 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold text-sm transition-colors shadow-sm min-h-[44px]"
+            disabled={loading}
+            className="w-full py-3 rounded-xl bg-blue-900 hover:bg-blue-800 disabled:bg-slate-400 text-white font-semibold text-sm transition-colors shadow-sm min-h-[44px]"
           >
-            Masuk ke Kasir
+            {loading ? 'Memproses...' : 'Masuk ke Kasir'}
           </button>
 
           <div className="pt-3 border-t border-slate-200">
@@ -590,22 +860,14 @@ function LoginScreen({ onLogin }) {
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  setEmail('pemilik@niagakasir.id');
-                  setPassword('pemilik123');
-                  onLogin({ email: 'pemilik@niagakasir.id', name: 'Pemilik Toko', role: 'pemilik' });
-                }}
+                onClick={() => onLogin({ email: 'pemilik@niagakasir.id', name: 'Pemilik Toko', role: 'pemilik' })}
                 className="px-3 py-2 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-semibold transition-colors"
               >
                 Masuk sbg Pemilik
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setEmail('kasir@niagakasir.id');
-                  setPassword('kasir123');
-                  onLogin({ email: 'kasir@niagakasir.id', name: 'Kasir Ani', role: 'kasir' });
-                }}
+                onClick={() => onLogin({ email: 'kasir@niagakasir.id', name: 'Kasir Ani', role: 'kasir' })}
                 className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-semibold transition-colors"
               >
                 Masuk sbg Kasir
@@ -624,7 +886,7 @@ function LoginScreen({ onLogin }) {
 function KasirPage({
   products, setProducts, categories, customers,
   transactions, setTransactions, kasbons, setKasbons,
-  stockHistory, setStockHistory, settings, user, showToast,
+  stockHistory, setStockHistory, settings, user, showToast, dbError,
 }) {
   const [subTab, setSubTab] = useState('kasir');
   const [search, setSearch] = useState('');
@@ -698,7 +960,7 @@ function KasirPage({
     );
   };
 
-  const completeTransaction = ({ paymentMethod, cashReceived, kasbonNote }) => {
+  const completeTransaction = async ({ paymentMethod, cashReceived, kasbonNote }) => {
     if (cart.length === 0) return;
     if (paymentMethod === 'kasbon' && !selectedCustomerId) {
       showToast('Pilih pelanggan terlebih dahulu untuk transaksi Kasbon!', 'error');
@@ -706,7 +968,7 @@ function KasirPage({
     }
 
     const cust = customers.find((c) => c.id === selectedCustomerId);
-    const txId = `TRX-${new Date().getFullYear()}-${String(transactions.length + 1).padStart(3, '0')}`;
+    const txId = `TRX-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`;
     const totalCost = cart.reduce((sum, i) => sum + (i.cost || 0) * i.qty, 0);
     const nowIso = new Date().toISOString();
 
@@ -726,29 +988,32 @@ function KasirPage({
     };
 
     const newStockLogs = [];
-    setProducts((prev) =>
-      prev.map((p) => {
-        const sold = cart.find((c) => c.productId === p.id);
-        if (!sold || p.type !== 'barang') return p;
-        newStockLogs.push({
-          id: `STK-${Date.now()}-${p.id}`,
-          date: nowIso,
-          productId: p.id,
-          productName: p.name,
-          change: -sold.qty,
-          type: 'penjualan',
-          note: `Penjualan ${txId}`,
-        });
-        return { ...p, stock: Math.max(0, p.stock - sold.qty) };
-      })
-    );
-    if (newStockLogs.length > 0) {
-      setStockHistory((prev) => [...newStockLogs, ...prev]);
-    }
+    const updatedProducts = [];
+    const nextProducts = products.map((p) => {
+      const sold = cart.find((c) => c.productId === p.id);
+      if (!sold || p.type !== 'barang') return p;
+      const updated = { ...p, stock: Math.max(0, p.stock - sold.qty) };
+      updatedProducts.push(updated);
+      newStockLogs.push({
+        id: `STK-${Date.now()}-${p.id}`,
+        date: nowIso,
+        productId: p.id,
+        productName: p.name,
+        change: -sold.qty,
+        type: 'penjualan',
+        note: `Penjualan ${txId}`,
+      });
+      return updated;
+    });
 
+    setProducts(nextProducts);
+    if (newStockLogs.length > 0) setStockHistory((prev) => [...newStockLogs, ...prev]);
+    setTransactions((prev) => [newTx, ...prev]);
+
+    let newKasbon = null;
     if (paymentMethod === 'kasbon' && cust) {
-      const newKasbon = {
-        id: `KSB-${String(kasbons.length + 1).padStart(3, '0')}`,
+      newKasbon = {
+        id: `KSB-${String(Date.now()).slice(-5)}`,
         customerId: cust.id,
         customerName: cust.name,
         transactionId: txId,
@@ -761,25 +1026,41 @@ function KasirPage({
       setKasbons((prev) => [newKasbon, ...prev]);
     }
 
-    setTransactions((prev) => [newTx, ...prev]);
     setCart([]);
     setSelectedCustomerId('');
     setPaymentModalOpen(false);
     setMobileCartOpen(false);
     setReceiptModalTx(newTx);
-    showToast('Transaksi berhasil disimpan!');
+
+    // Simpan ke Supabase
+    const { error: txErr } = await supabase.from('transactions').insert(toDbTx(newTx));
+    dbError(txErr, 'transaksi');
+    if (updatedProducts.length > 0) {
+      await supabase.from('products').upsert(updatedProducts.map(toDbProduct));
+    }
+    if (newStockLogs.length > 0) {
+      await supabase.from('stock_history').insert(newStockLogs.map(toDbStock));
+    }
+    if (newKasbon) {
+      await supabase.from('kasbons').insert(toDbKasbon(newKasbon));
+    }
+    showToast('Transaksi tersimpan & disinkronkan!');
   };
 
-  const handleRefundTransaction = (txId) => {
+  const handleRefundTransaction = async (txId) => {
     const tx = transactions.find((t) => t.id === txId);
     if (!tx || tx.status === 'batal') return;
 
     const nowIso = new Date().toISOString();
     const restoreLogs = [];
+    const restoredProducts = [];
+
     setProducts((prev) =>
       prev.map((p) => {
         const item = tx.items.find((i) => i.productId === p.id);
         if (!item || p.type !== 'barang') return p;
+        const updated = { ...p, stock: p.stock + item.qty };
+        restoredProducts.push(updated);
         restoreLogs.push({
           id: `STK-REF-${Date.now()}-${p.id}`,
           date: nowIso,
@@ -789,15 +1070,22 @@ function KasirPage({
           type: 'masuk',
           note: `Batal/Refund ${tx.id}`,
         });
-        return { ...p, stock: p.stock + item.qty };
+        return updated;
       })
     );
-    if (restoreLogs.length > 0) {
-      setStockHistory((prev) => [...restoreLogs, ...prev]);
-    }
+    if (restoreLogs.length > 0) setStockHistory((prev) => [...restoreLogs, ...prev]);
     setTransactions((prev) =>
       prev.map((t) => (t.id === txId ? { ...t, status: 'batal' } : t))
     );
+
+    const { error } = await supabase.from('transactions').update({ status: 'batal' }).eq('id', txId);
+    dbError(error, 'batal transaksi');
+    if (restoredProducts.length > 0) {
+      await supabase.from('products').upsert(restoredProducts.map(toDbProduct));
+    }
+    if (restoreLogs.length > 0) {
+      await supabase.from('stock_history').insert(restoreLogs.map(toDbStock));
+    }
     showToast(`Transaksi ${txId} dibatalkan & stok dikembalikan.`);
   };
 
@@ -1596,7 +1884,7 @@ function ReceiptModal({ tx, settings, onClose, showToast }) {
 function ManajemenPage({
   products, setProducts, categories, setCategories,
   customers, setCustomers, transactions, kasbons, setKasbons,
-  stockHistory, setStockHistory, showToast,
+  stockHistory, setStockHistory, showToast, dbError,
 }) {
   const [activeTab, setActiveTab] = useState('produk');
 
@@ -1636,6 +1924,7 @@ function ManajemenPage({
           setProducts={setProducts}
           categories={categories}
           showToast={showToast}
+          dbError={dbError}
         />
       )}
       {activeTab === 'kategori' && (
@@ -1644,6 +1933,7 @@ function ManajemenPage({
           setCategories={setCategories}
           products={products}
           showToast={showToast}
+          dbError={dbError}
         />
       )}
       {activeTab === 'stok' && (
@@ -1653,6 +1943,7 @@ function ManajemenPage({
           stockHistory={stockHistory}
           setStockHistory={setStockHistory}
           showToast={showToast}
+          dbError={dbError}
         />
       )}
       {activeTab === 'pelanggan' && (
@@ -1661,6 +1952,7 @@ function ManajemenPage({
           setCustomers={setCustomers}
           transactions={transactions}
           showToast={showToast}
+          dbError={dbError}
         />
       )}
       {activeTab === 'kasbon' && (
@@ -1669,6 +1961,7 @@ function ManajemenPage({
           setKasbons={setKasbons}
           customers={customers}
           showToast={showToast}
+          dbError={dbError}
         />
       )}
     </div>
@@ -1676,7 +1969,7 @@ function ManajemenPage({
 }
 
 // --- SUB-HALAMAN: BARANG & JASA ---
-function ProdukManager({ products, setProducts, categories, showToast }) {
+function ProdukManager({ products, setProducts, categories, showToast, dbError }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState('');
@@ -1711,7 +2004,7 @@ function ProdukManager({ products, setProducts, categories, showToast }) {
     reader.readAsDataURL(file);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     const payload = {
       id: editing ? editing.id : `prd-${Date.now()}`,
@@ -1728,17 +2021,23 @@ function ProdukManager({ products, setProducts, categories, showToast }) {
 
     if (editing) {
       setProducts((prev) => prev.map((p) => (p.id === editing.id ? payload : p)));
-      showToast('Produk berhasil diperbarui.');
     } else {
       setProducts((prev) => [payload, ...prev]);
-      showToast('Produk baru berhasil ditambahkan.');
     }
     setModalOpen(false);
+
+    const { error } = await supabase.from('products').upsert(toDbProduct(payload));
+    if (!dbError(error, 'produk')) {
+      showToast(editing ? 'Produk diperbarui & tersinkron!' : 'Produk ditambahkan & tersinkron!');
+    }
   };
 
-  const handleDelete = (id, name) => {
+  const handleDelete = async (id, name) => {
     setProducts((prev) => prev.filter((p) => p.id !== id));
-    showToast(`Produk "${name}" dihapus.`);
+    const { error } = await supabase.from('products').delete().eq('id', id);
+    if (!dbError(error, 'hapus produk')) {
+      showToast(`Produk "${name}" dihapus.`);
+    }
   };
 
   const filtered = products.filter(
@@ -1935,22 +2234,37 @@ function ProdukManager({ products, setProducts, categories, showToast }) {
 }
 
 // --- SUB-HALAMAN: KATEGORI ---
-function KategoriManager({ categories, setCategories, products, showToast }) {
+function KategoriManager({ categories, setCategories, products, showToast, dbError }) {
   const [name, setName] = useState('');
   const [editingId, setEditingId] = useState(null);
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!name.trim()) return;
+    const cat = editingId
+      ? { id: editingId, name: name.trim(), color: '#1e3a8a' }
+      : { id: `kat-${Date.now()}`, name: name.trim(), color: '#1e3a8a' };
+
     if (editingId) {
-      setCategories((prev) => prev.map((c) => (c.id === editingId ? { ...c, name: name.trim() } : c)));
-      showToast('Kategori diperbarui.');
+      setCategories((prev) => prev.map((c) => (c.id === editingId ? cat : c)));
       setEditingId(null);
     } else {
-      setCategories((prev) => [...prev, { id: `kat-${Date.now()}`, name: name.trim(), color: '#1e3a8a' }]);
-      showToast('Kategori baru ditambahkan.');
+      setCategories((prev) => [...prev, cat]);
     }
     setName('');
+
+    const { error } = await supabase.from('categories').upsert(cat);
+    if (!dbError(error, 'kategori')) {
+      showToast('Kategori tersinkron!');
+    }
+  };
+
+  const handleDelete = async (c) => {
+    setCategories((prev) => prev.filter((item) => item.id !== c.id));
+    const { error } = await supabase.from('categories').delete().eq('id', c.id);
+    if (!dbError(error, 'hapus kategori')) {
+      showToast(`Kategori "${c.name}" dihapus.`);
+    }
   };
 
   return (
@@ -1988,10 +2302,7 @@ function KategoriManager({ categories, setCategories, products, showToast }) {
                   <Edit3 className="w-4 h-4" />
                 </button>
                 <button
-                  onClick={() => {
-                    setCategories((prev) => prev.filter((item) => item.id !== c.id));
-                    showToast(`Kategori "${c.name}" dihapus.`);
-                  }}
+                  onClick={() => handleDelete(c)}
                   className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -2006,7 +2317,7 @@ function KategoriManager({ categories, setCategories, products, showToast }) {
 }
 
 // --- SUB-HALAMAN: MANAJEMEN STOK ---
-function StokManager({ products, setProducts, stockHistory, setStockHistory, showToast }) {
+function StokManager({ products, setProducts, stockHistory, setStockHistory, showToast, dbError }) {
   const [adjustItem, setAdjustItem] = useState(null);
   const [adjustType, setAdjustType] = useState('masuk');
   const [qty, setQty] = useState('5');
@@ -2015,30 +2326,32 @@ function StokManager({ products, setProducts, stockHistory, setStockHistory, sho
   const barangList = products.filter((p) => p.type === 'barang');
   const lowStock = barangList.filter((p) => p.stock <= 5);
 
-  const handleAdjust = (e) => {
+  const handleAdjust = async (e) => {
     e.preventDefault();
     const num = Math.abs(Number(qty) || 0);
     if (num <= 0 || !adjustItem) return;
     const delta = adjustType === 'masuk' ? num : -num;
+    const updatedProduct = { ...adjustItem, stock: Math.max(0, adjustItem.stock + delta) };
+    const log = {
+      id: `STK-${Date.now()}`,
+      date: new Date().toISOString(),
+      productId: adjustItem.id,
+      productName: adjustItem.name,
+      change: delta,
+      type: adjustType,
+      note: note.trim() || (adjustType === 'masuk' ? 'Penambahan stok manual' : 'Pengurangan stok manual'),
+    };
 
-    setProducts((prev) =>
-      prev.map((p) => (p.id === adjustItem.id ? { ...p, stock: Math.max(0, p.stock + delta) } : p))
-    );
-    setStockHistory((prev) => [
-      {
-        id: `STK-${Date.now()}`,
-        date: new Date().toISOString(),
-        productId: adjustItem.id,
-        productName: adjustItem.name,
-        change: delta,
-        type: adjustType,
-        note: note.trim() || (adjustType === 'masuk' ? 'Penambahan stok manual' : 'Pengurangan stok manual'),
-      },
-      ...prev,
-    ]);
-    showToast(`Stok ${adjustItem.name} berhasil disesuaikan.`);
+    setProducts((prev) => prev.map((p) => (p.id === adjustItem.id ? updatedProduct : p)));
+    setStockHistory((prev) => [log, ...prev]);
     setAdjustItem(null);
     setNote('');
+
+    const { error } = await supabase.from('products').upsert(toDbProduct(updatedProduct));
+    await supabase.from('stock_history').insert(toDbStock(log));
+    if (!dbError(error, 'stok')) {
+      showToast(`Stok ${adjustItem.name} disesuaikan & tersinkron!`);
+    }
   };
 
   return (
@@ -2166,17 +2479,22 @@ function StokManager({ products, setProducts, stockHistory, setStockHistory, sho
 }
 
 // --- SUB-HALAMAN: PELANGGAN ---
-function PelangganManager({ customers, setCustomers, transactions, showToast }) {
+function PelangganManager({ customers, setCustomers, transactions, showToast, dbError }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [historyCust, setHistoryCust] = useState(null);
   const [form, setForm] = useState({ name: '', phone: '', address: '', notes: '' });
 
-  const handleAdd = (e) => {
+  const handleAdd = async (e) => {
     e.preventDefault();
-    setCustomers((prev) => [{ id: `pel-${Date.now()}`, ...form }, ...prev]);
+    const newCust = { id: `pel-${Date.now()}`, ...form };
+    setCustomers((prev) => [newCust, ...prev]);
     setForm({ name: '', phone: '', address: '', notes: '' });
     setModalOpen(false);
-    showToast('Pelanggan baru ditambahkan.');
+
+    const { error } = await supabase.from('customers').insert(newCust);
+    if (!dbError(error, 'pelanggan')) {
+      showToast('Pelanggan baru ditambahkan & tersinkron!');
+    }
   };
 
   return (
@@ -2283,7 +2601,7 @@ function PelangganManager({ customers, setCustomers, transactions, showToast }) 
 // ============================================================================
 // 4. HALAMAN KASBON (AKSES CEPAT & MANAJEMEN)
 // ============================================================================
-function KasbonPage({ kasbons, setKasbons, customers, showToast }) {
+function KasbonPage({ kasbons, setKasbons, customers, showToast, dbError }) {
   const [payModal, setPayModal] = useState(null);
   const [payAmount, setPayAmount] = useState('');
   const [payNote, setPayNote] = useState('');
@@ -2294,44 +2612,44 @@ function KasbonPage({ kasbons, setKasbons, customers, showToast }) {
   const totalTerbayar = kasbons.reduce((sum, k) => sum + k.paidAmount, 0);
   const belumLunasCount = kasbons.filter((k) => k.totalAmount - k.paidAmount > 0).length;
 
-  const handlePay = (e) => {
+  const handlePay = async (e) => {
     e.preventDefault();
     const amt = Number(payAmount) || 0;
     if (amt <= 0 || !payModal) return;
     const sisa = payModal.totalAmount - payModal.paidAmount;
     const actualPay = Math.min(amt, sisa);
 
-    setKasbons((prev) =>
-      prev.map((k) =>
-        k.id === payModal.id
-          ? {
-              ...k,
-              paidAmount: k.paidAmount + actualPay,
-              payments: [
-                ...k.payments,
-                {
-                  id: `PAY-${Date.now()}`,
-                  date: new Date().toISOString(),
-                  amount: actualPay,
-                  note: payNote.trim() || 'Cicilan kasbon',
-                },
-              ],
-            }
-          : k
-      )
-    );
-    showToast(`Pembayaran ${formatRupiah(actualPay)} dicatat!`);
+    const updatedKasbon = {
+      ...payModal,
+      paidAmount: payModal.paidAmount + actualPay,
+      payments: [
+        ...payModal.payments,
+        {
+          id: `PAY-${Date.now()}`,
+          date: new Date().toISOString(),
+          amount: actualPay,
+          note: payNote.trim() || 'Cicilan kasbon',
+        },
+      ],
+    };
+
+    setKasbons((prev) => prev.map((k) => (k.id === payModal.id ? updatedKasbon : k)));
     setPayModal(null);
     setPayAmount('');
     setPayNote('');
+
+    const { error } = await supabase.from('kasbons').upsert(toDbKasbon(updatedKasbon));
+    if (!dbError(error, 'pembayaran kasbon')) {
+      showToast(`Pembayaran ${formatRupiah(actualPay)} tersinkron!`);
+    }
   };
 
-  const handleAddKasbon = (e) => {
+  const handleAddKasbon = async (e) => {
     e.preventDefault();
     const cust = customers.find((c) => c.id === newForm.customerId);
     if (!cust) return;
     const newK = {
-      id: `KSB-${String(kasbons.length + 1).padStart(3, '0')}`,
+      id: `KSB-${String(Date.now()).slice(-5)}`,
       customerId: cust.id,
       customerName: cust.name,
       transactionId: 'Manual',
@@ -2344,7 +2662,11 @@ function KasbonPage({ kasbons, setKasbons, customers, showToast }) {
     setKasbons((prev) => [newK, ...prev]);
     setAddModal(false);
     setNewForm({ customerId: customers[0]?.id || '', amount: '', note: '' });
-    showToast('Kasbon baru berhasil dicatat.');
+
+    const { error } = await supabase.from('kasbons').insert(toDbKasbon(newK));
+    if (!dbError(error, 'kasbon')) {
+      showToast('Kasbon baru berhasil dicatat & tersinkron!');
+    }
   };
 
   return (
@@ -2670,14 +2992,23 @@ function LaporanPage({ transactions, products, settings, showToast }) {
 // ============================================================================
 // 6. HALAMAN PENGATURAN
 // ============================================================================
-function PengaturanPage({ settings, setSettings, onResetDemo, showToast }) {
+function PengaturanPage({ settings, setSettings, onResetDemo, showToast, dbError }) {
   const [form, setForm] = useState(settings);
   const [btStatus, setBtStatus] = useState(settings.printerName || 'Belum terhubung');
 
-  const handleSave = (e) => {
+  useEffect(() => {
+    setForm(settings);
+    setBtStatus(settings.printerName || 'Belum terhubung');
+  }, [settings]);
+
+  const handleSave = async (e) => {
     e.preventDefault();
-    setSettings({ ...form, printerName: btStatus });
-    showToast('Pengaturan toko berhasil disimpan!');
+    const updated = { ...form, printerName: btStatus };
+    setSettings(updated);
+    const { error } = await supabase.from('settings').upsert({ id: 1, data: updated });
+    if (!dbError(error, 'pengaturan')) {
+      showToast('Pengaturan toko disimpan & tersinkron!');
+    }
   };
 
   const handleConnectPrinter = async () => {
@@ -2845,4 +3176,4 @@ function ModalWrapper({ title, onClose, children }) {
       </div>
     </div>
   );
-}import React, { useMemo, useState, useEffect, useRef } from 'react';
+}
