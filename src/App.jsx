@@ -2845,4 +2845,4 @@ function ModalWrapper({ title, onClose, children }) {
       </div>
     </div>
   );
-}
+}import React, { useMemo, useState, useEffect, useRef } from 'react';
