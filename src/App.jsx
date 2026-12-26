@@ -4,7 +4,8 @@ import {
   Smartphone, Wallet, Share2, Store, HelpCircle, LogOut, Plus, Minus,
   Trash2, Search, Camera, CheckCircle2, AlertTriangle, Printer, MessageCircle,
   Edit3, RefreshCw, Download, FileText, CreditCard, Banknote, QrCode, Clock,
-  Shield, Layers, History, Copy, Check, RotateCcw, Eye, Bluetooth, Wifi, WifiOff
+  Shield, Layers, History, Copy, Check, RotateCcw, Eye, Bluetooth, Wifi, WifiOff,
+  Truck, ClipboardCheck, Tag, Megaphone, TrendingUp, TrendingDown, Percent
 } from 'lucide-react';
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid
@@ -12,7 +13,7 @@ import {
 import { supabase } from './supabaseClient';
 
 // --- KONSTANTA & FORMATTER INDONESIA ---
-const STORAGE_KEY = 'niagakasir_pos_v2_cache';
+const STORAGE_KEY = 'niagakasir_pos_v3_cache';
 
 const formatRupiah = (angka) => {
   const num = Number(angka) || 0;
@@ -44,6 +45,12 @@ const todayISO = (offsetDays = 0, hour = 10) => {
   return d.toISOString();
 };
 
+const todayDateOnly = (offsetDays = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return d.toISOString().slice(0, 10);
+};
+
 // --- DATA CONTOH AWAL (SEED DATA) ---
 const INITIAL_CATEGORIES = [
   { id: 'kat-1', name: 'Makanan & Minuman', color: '#1e3a8a' },
@@ -65,9 +72,9 @@ const INITIAL_PRODUCTS = [
 ];
 
 const INITIAL_CUSTOMERS = [
-  { id: 'pel-1', name: 'Budi Santoso', phone: '081234567890', address: 'Jl. Merdeka No. 12', notes: 'Pelanggan tetap pagi' },
-  { id: 'pel-2', name: 'Siti Aminah', phone: '085678901234', address: 'Perum Griya Asri Blok B4', notes: 'Sering belanja sembako' },
-  { id: 'pel-3', name: 'Warung Mbak Yanti', phone: '089876543210', address: 'Pasar Baru Kios 7', notes: 'Ambil grosir & kasbon mingguan' },
+  { id: 'pel-1', name: 'Budi Santoso', phone: '081234567890', address: 'Jl. Merdeka No. 12', notes: 'Pelanggan tetap pagi', points: 15 },
+  { id: 'pel-2', name: 'Siti Aminah', phone: '085678901234', address: 'Perum Griya Asri Blok B4', notes: 'Sering belanja sembako', points: 32 },
+  { id: 'pel-3', name: 'Warung Mbak Yanti', phone: '089876543210', address: 'Pasar Baru Kios 7', notes: 'Ambil grosir & kasbon mingguan', points: 48 },
 ];
 
 const INITIAL_TRANSACTIONS = [
@@ -80,12 +87,17 @@ const INITIAL_TRANSACTIONS = [
     paymentMethod: 'tunai',
     cashReceived: 50000,
     change: 17000,
+    subtotal: 33000,
+    discount: 0,
+    tax: 0,
+    serviceFee: 0,
+    promoCode: '',
     total: 33000,
     totalCost: 18000,
     status: 'selesai',
     items: [
-      { productId: 'prd-1', name: 'Kopi Susu Gula Aren', price: 15000, cost: 8000, qty: 1, note: 'Es sedang', type: 'barang' },
-      { productId: 'prd-3', name: 'Roti Bakar Cokelat Keju', price: 18000, cost: 10000, qty: 1, note: '', type: 'barang' },
+      { productId: 'prd-1', name: 'Kopi Susu Gula Aren', price: 15000, cost: 8000, qty: 1, note: 'Es sedang', type: 'barang', itemDiscount: 0 },
+      { productId: 'prd-3', name: 'Roti Bakar Cokelat Keju', price: 18000, cost: 10000, qty: 1, note: '', type: 'barang', itemDiscount: 0 },
     ],
   },
   {
@@ -97,13 +109,18 @@ const INITIAL_TRANSACTIONS = [
     paymentMethod: 'qris',
     cashReceived: 105500,
     change: 0,
+    subtotal: 105500,
+    discount: 0,
+    tax: 0,
+    serviceFee: 0,
+    promoCode: '',
     total: 105500,
     totalCost: 93500,
     status: 'selesai',
     items: [
-      { productId: 'prd-5', name: 'Beras Premium 5kg', price: 72000, cost: 65000, qty: 1, note: '', type: 'barang' },
-      { productId: 'prd-6', name: 'Minyak Goreng 1L', price: 17500, cost: 15000, qty: 1, note: '', type: 'barang' },
-      { productId: 'prd-7', name: 'Gula Pasir 1kg', price: 16000, cost: 13500, qty: 1, note: '', type: 'barang' },
+      { productId: 'prd-5', name: 'Beras Premium 5kg', price: 72000, cost: 65000, qty: 1, note: '', type: 'barang', itemDiscount: 0 },
+      { productId: 'prd-6', name: 'Minyak Goreng 1L', price: 17500, cost: 15000, qty: 1, note: '', type: 'barang', itemDiscount: 0 },
+      { productId: 'prd-7', name: 'Gula Pasir 1kg', price: 16000, cost: 13500, qty: 1, note: '', type: 'barang', itemDiscount: 0 },
     ],
   },
   {
@@ -115,11 +132,16 @@ const INITIAL_TRANSACTIONS = [
     paymentMethod: 'kasbon',
     cashReceived: 0,
     change: 0,
+    subtotal: 56000,
+    discount: 0,
+    tax: 0,
+    serviceFee: 0,
+    promoCode: '',
     total: 56000,
     totalCost: 49000,
     status: 'selesai',
     items: [
-      { productId: 'prd-8', name: 'Telur Ayam 1kg', price: 28000, cost: 24500, qty: 2, note: 'Pakai peti', type: 'barang' },
+      { productId: 'prd-8', name: 'Telur Ayam 1kg', price: 28000, cost: 24500, qty: 2, note: 'Pakai peti', type: 'barang', itemDiscount: 0 },
     ],
   },
 ];
@@ -162,11 +184,81 @@ const INITIAL_SETTINGS = {
     qris: true,
     kasbon: true,
   },
+  defaultTaxPercent: 0,
+  defaultServiceFee: 0,
+  pointsPerAmount: 10000,
   printerSize: '58mm',
   printerName: 'Belum terhubung',
 };
 
-// --- MAPPER DATABASE SUPABASE (snake_case <-> camelCase) ---
+// --- DATA CONTOH TAHAP 2 ---
+const INITIAL_SUPPLIERS = [
+  { id: 'sup-1', name: 'UD Sembako Jaya', phone: '081223344556', address: 'Pasar Induk Blok A1', notes: 'Pengiriman setiap Senin & Kamis' },
+  { id: 'sup-2', name: 'Roastery Kopi Nusantara', phone: '081334455667', address: 'Jl. Sukajadi No. 88', notes: 'Kopi bubuk, susu, dan gula aren' },
+];
+
+const INITIAL_PURCHASES = [
+  {
+    id: 'PO-2026-001',
+    date: todayISO(-3, 9),
+    supplierId: 'sup-1',
+    supplierName: 'UD Sembako Jaya',
+    paymentType: 'tempo',
+    total: 650000,
+    note: 'Kulakan beras 10 karung',
+    items: [{ productId: 'prd-5', name: 'Beras Premium 5kg', qty: 10, cost: 65000 }],
+  },
+];
+
+const INITIAL_DEBTS = [
+  {
+    id: 'HTG-001',
+    supplierId: 'sup-1',
+    supplierName: 'UD Sembako Jaya',
+    purchaseId: 'PO-2026-001',
+    date: todayISO(-3, 9),
+    dueDate: todayDateOnly(7),
+    totalAmount: 650000,
+    paidAmount: 250000,
+    note: 'DP Rp250.000, sisa tempo 7 hari',
+    payments: [{ id: 'DPAY-1', date: todayISO(-3, 10), amount: 250000, note: 'DP transfer BCA' }],
+  },
+];
+
+const INITIAL_OPNAMES = [];
+
+const INITIAL_PROMOS = [
+  { id: 'prm-1', code: 'HEMAT10', type: 'percent', value: 10, minPurchase: 30000, active: true, description: 'Diskon 10% min. belanja Rp30.000' },
+  { id: 'prm-2', code: 'POTONG5K', type: 'nominal', value: 5000, minPurchase: 25000, active: true, description: 'Potongan Rp5.000 min. belanja Rp25.000' },
+];
+
+const INITIAL_FINANCE = [
+  { id: 'FIN-1', date: todayISO(-2, 17), type: 'pengeluaran', category: 'Operasional', amount: 45000, note: 'Beli es batu & plastik kresek' },
+  { id: 'FIN-2', date: todayISO(-1, 10), type: 'pengeluaran', category: 'Listrik & Air', amount: 100000, note: 'Token listrik toko' },
+];
+
+const INITIAL_STAFF = [
+  {
+    id: 'stf-1',
+    name: 'Pemilik Toko',
+    email: 'pemilik@niagakasir.id',
+    role: 'pemilik',
+    active: true,
+    permissions: { laporan: true, stok: true, refund: true, keuangan: true, pengaturan: true, staff: true },
+  },
+  {
+    id: 'stf-2',
+    name: 'Kasir Ani',
+    email: 'kasir@niagakasir.id',
+    role: 'kasir',
+    active: true,
+    permissions: { laporan: false, stok: true, refund: false, keuangan: false, pengaturan: false, staff: false },
+  },
+];
+
+const INITIAL_SHIFTS = [];
+
+// --- MAPPER DATABASE SUPABASE ---
 const fromDbProduct = (r) => ({
   id: r.id,
   name: r.name,
@@ -202,6 +294,11 @@ const fromDbTx = (r) => ({
   paymentMethod: r.payment_method || 'tunai',
   cashReceived: Number(r.cash_received) || 0,
   change: Number(r.change_amount) || 0,
+  subtotal: Number(r.subtotal ?? r.total) || 0,
+  discount: Number(r.discount) || 0,
+  tax: Number(r.tax) || 0,
+  serviceFee: Number(r.service_fee) || 0,
+  promoCode: r.promo_code || '',
   total: Number(r.total) || 0,
   totalCost: Number(r.total_cost) || 0,
   status: r.status || 'selesai',
@@ -267,6 +364,10 @@ const toDbStock = (s) => ({
   note: s.note || '',
 });
 
+// Helper JSONB table (Stage 2 tables use `{ id, data, created_at }` schema or direct columns)
+const toDoc = (row) => ({ id: row.id, data: row });
+const fromDoc = (row) => (row?.data ? { ...row.data, id: row.id } : row);
+
 // --- LOGO NIAGAKASIR ---
 function BrandLogo({ size = 36 }) {
   return (
@@ -286,9 +387,7 @@ export default function App() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) return JSON.parse(raw);
-    } catch (e) {
-      // ignore storage errors
-    }
+    } catch (e) {}
     return null;
   };
 
@@ -298,8 +397,9 @@ export default function App() {
   const [activePage, setActivePage] = useState('kasir');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [toast, setToast] = useState(null);
-  const [syncStatus, setSyncStatus] = useState('loading'); // 'loading' | 'online' | 'offline'
+  const [syncStatus, setSyncStatus] = useState('loading');
 
+  // Tahap 1 states
   const [categories, setCategories] = useState(saved?.categories || INITIAL_CATEGORIES);
   const [products, setProducts] = useState(saved?.products || INITIAL_PRODUCTS);
   const [customers, setCustomers] = useState(saved?.customers || INITIAL_CUSTOMERS);
@@ -308,6 +408,16 @@ export default function App() {
   const [stockHistory, setStockHistory] = useState(saved?.stockHistory || INITIAL_STOCK_HISTORY);
   const [settings, setSettings] = useState(saved?.settings || INITIAL_SETTINGS);
 
+  // Tahap 2 states
+  const [suppliers, setSuppliers] = useState(saved?.suppliers || INITIAL_SUPPLIERS);
+  const [purchases, setPurchases] = useState(saved?.purchases || INITIAL_PURCHASES);
+  const [debts, setDebts] = useState(saved?.debts || INITIAL_DEBTS);
+  const [opnames, setOpnames] = useState(saved?.opnames || INITIAL_OPNAMES);
+  const [promos, setPromos] = useState(saved?.promos || INITIAL_PROMOS);
+  const [financeEntries, setFinanceEntries] = useState(saved?.financeEntries || INITIAL_FINANCE);
+  const [staffList, setStaffList] = useState(saved?.staffList || INITIAL_STAFF);
+  const [shifts, setShifts] = useState(saved?.shifts || INITIAL_SHIFTS);
+
   const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type, id: Date.now() });
     setTimeout(() => {
@@ -315,28 +425,31 @@ export default function App() {
     }, 3000);
   }, []);
 
-  // Simpan cache lokal sebagai cadangan
   useEffect(() => {
     try {
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
-          user,
-          categories,
-          products,
-          customers,
-          transactions,
-          kasbons,
-          stockHistory,
-          settings,
+          user, categories, products, customers, transactions, kasbons, stockHistory, settings,
+          suppliers, purchases, debts, opnames, promos, financeEntries, staffList, shifts,
         })
       );
-    } catch (e) {
-      // ignore storage quota errors
-    }
-  }, [user, categories, products, customers, transactions, kasbons, stockHistory, settings]);
+    } catch (e) {}
+  }, [user, categories, products, customers, transactions, kasbons, stockHistory, settings, suppliers, purchases, debts, opnames, promos, financeEntries, staffList, shifts]);
 
-  // Seed data contoh ke Supabase bila database masih kosong
+  const seedStage2Safe = useCallback(async () => {
+    try {
+      await Promise.all([
+        supabase.from('suppliers').upsert(INITIAL_SUPPLIERS.map(toDoc)),
+        supabase.from('purchases').upsert(INITIAL_PURCHASES.map(toDoc)),
+        supabase.from('debts').upsert(INITIAL_DEBTS.map(toDoc)),
+        supabase.from('promos').upsert(INITIAL_PROMOS.map(toDoc)),
+        supabase.from('finance_entries').upsert(INITIAL_FINANCE.map(toDoc)),
+        supabase.from('staff').upsert(INITIAL_STAFF.map(toDoc)),
+      ]);
+    } catch (e) {}
+  }, []);
+
   const seedSupabaseData = useCallback(async () => {
     await supabase.from('categories').upsert(INITIAL_CATEGORIES);
     await supabase.from('products').upsert(INITIAL_PRODUCTS.map(toDbProduct));
@@ -345,9 +458,32 @@ export default function App() {
     await supabase.from('kasbons').upsert(INITIAL_KASBON.map(toDbKasbon));
     await supabase.from('stock_history').upsert(INITIAL_STOCK_HISTORY.map(toDbStock));
     await supabase.from('settings').upsert({ id: 1, data: INITIAL_SETTINGS });
+    await seedStage2Safe();
+  }, [seedStage2Safe]);
+
+  const fetchStage2Safe = useCallback(async () => {
+    const tables = [
+      ['suppliers', setSuppliers],
+      ['purchases', setPurchases],
+      ['debts', setDebts],
+      ['stock_opnames', setOpnames],
+      ['promos', setPromos],
+      ['finance_entries', setFinanceEntries],
+      ['staff', setStaffList],
+      ['shifts', setShifts],
+    ];
+    await Promise.all(
+      tables.map(async ([table, setter]) => {
+        try {
+          const { data, error } = await supabase.from(table).select('*');
+          if (!error && Array.isArray(data) && data.length > 0) {
+            setter(data.map(fromDoc));
+          }
+        } catch (e) {}
+      })
+    );
   }, []);
 
-  // Ambil seluruh data terbaru dari Supabase
   const fetchAllFromSupabase = useCallback(async (allowSeed = false) => {
     try {
       const [catRes, prdRes, custRes, txRes, ksbRes, stkRes, setRes] = await Promise.all([
@@ -378,13 +514,6 @@ export default function App() {
 
       if (isBrandNewDb) {
         await seedSupabaseData();
-        setCategories(INITIAL_CATEGORIES);
-        setProducts(INITIAL_PRODUCTS);
-        setCustomers(INITIAL_CUSTOMERS);
-        setTransactions(INITIAL_TRANSACTIONS);
-        setKasbons(INITIAL_KASBON);
-        setStockHistory(INITIAL_STOCK_HISTORY);
-        setSettings(INITIAL_SETTINGS);
         setSyncStatus('online');
         return;
       }
@@ -398,43 +527,58 @@ export default function App() {
       if (setRes.data?.data && Object.keys(setRes.data.data).length > 0) {
         setSettings({ ...INITIAL_SETTINGS, ...setRes.data.data });
       }
+      await fetchStage2Safe();
       setSyncStatus('online');
     } catch (err) {
       console.error('Supabase connection error:', err);
       setSyncStatus('offline');
     }
-  }, [seedSupabaseData]);
+  }, [seedSupabaseData, fetchStage2Safe]);
 
-  // Koneksi awal & Realtime Subscription antar HP
   useEffect(() => {
     fetchAllFromSupabase(true);
 
-    const channel = supabase
-      .channel('niagakasir-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, () => fetchAllFromSupabase(false))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => fetchAllFromSupabase(false))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'customers' }, () => fetchAllFromSupabase(false))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions' }, () => fetchAllFromSupabase(false))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'kasbons' }, () => fetchAllFromSupabase(false))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stock_history' }, () => fetchAllFromSupabase(false))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, () => fetchAllFromSupabase(false))
-      .subscribe();
+    const tables = [
+      'categories', 'products', 'customers', 'transactions', 'kasbons', 'stock_history', 'settings',
+      'suppliers', 'purchases', 'debts', 'stock_opnames', 'promos', 'finance_entries', 'staff', 'shifts',
+    ];
+    let channel = supabase.channel('niagakasir-realtime-v2');
+    tables.forEach((tbl) => {
+      channel = channel.on('postgres_changes', { event: '*', schema: 'public', table: tbl }, () => {
+        fetchAllFromSupabase(false);
+      });
+    });
+    channel.subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
   }, [fetchAllFromSupabase]);
 
-  // --- HELPER SIMPAN KE SUPABASE ---
   const dbError = (err, label) => {
     if (err) {
       console.error(label, err);
-      showToast(`Gagal sinkron ${label}. Cek koneksi internet.`, 'error');
-      setSyncStatus('offline');
+      showToast(`Gagal sinkron ${label}. Cek koneksi/SQL Tahap 2.`, 'error');
       return true;
     }
     setSyncStatus('online');
     return false;
+  };
+
+  const upsertDoc = async (table, item, label) => {
+    try {
+      const { error } = await supabase.from(table).upsert(toDoc(item));
+      if (error) console.warn(`${table} belum siap di Supabase:`, error.message);
+      else setSyncStatus('online');
+    } catch (e) {
+      console.warn(label, e);
+    }
+  };
+
+  const deleteDoc = async (table, id) => {
+    try {
+      await supabase.from(table).delete().eq('id', id);
+    } catch (e) {}
   };
 
   const handleResetDemoData = async () => {
@@ -445,18 +589,42 @@ export default function App() {
     setKasbons(INITIAL_KASBON);
     setStockHistory(INITIAL_STOCK_HISTORY);
     setSettings(INITIAL_SETTINGS);
+    setSuppliers(INITIAL_SUPPLIERS);
+    setPurchases(INITIAL_PURCHASES);
+    setDebts(INITIAL_DEBTS);
+    setOpnames(INITIAL_OPNAMES);
+    setPromos(INITIAL_PROMOS);
+    setFinanceEntries(INITIAL_FINANCE);
+    setStaffList(INITIAL_STAFF);
+    setShifts(INITIAL_SHIFTS);
     try {
       await seedSupabaseData();
-      showToast('Data contoh berhasil dikembalikan & disinkronkan ke Supabase.');
+      showToast('Data contoh Tahap 1 & 2 dikembalikan & tersinkron!');
     } catch (e) {
       dbError(e, 'reset data');
     }
   };
 
+  const activeStaffProfile = useMemo(() => {
+    if (!user) return null;
+    return (
+      staffList.find((s) => s.email.toLowerCase() === (user.email || '').toLowerCase()) || {
+        role: user.role,
+        permissions:
+          user.role === 'pemilik'
+            ? { laporan: true, stok: true, refund: true, keuangan: true, pengaturan: true, staff: true }
+            : { laporan: false, stok: true, refund: false, keuangan: false, pengaturan: false, staff: false },
+      }
+    );
+  }, [user, staffList]);
+
+  const activeShift = shifts.find((s) => s.status === 'buka') || null;
+
   if (!user) {
     return (
       <LoginScreen
         syncStatus={syncStatus}
+        staffList={staffList}
         onLogin={(loggedInUser) => {
           setUser(loggedInUser);
           setActivePage('kasir');
@@ -480,9 +648,13 @@ export default function App() {
     {
       label: 'Fitur Lanjutan (Tahap 2)',
       items: [
-        { id: 'keuangan', label: 'Keuangan', icon: Wallet, stage: 'Tahap 2' },
-        { id: 'staff', label: 'Manajemen Staff', icon: Shield, stage: 'Tahap 2' },
-        { id: 'shift', label: 'Shift', icon: Clock, stage: 'Tahap 2' },
+        { id: 'pembelian', label: 'Pembelian & Pemasok', icon: Truck },
+        { id: 'hutang', label: 'Hutang Pemasok', icon: CreditCard },
+        { id: 'opname', label: 'Stok Opname', icon: ClipboardCheck },
+        { id: 'pemasaran', label: 'Pemasaran & Promo', icon: Megaphone },
+        { id: 'keuangan', label: 'Keuangan', icon: Wallet },
+        { id: 'staff', label: 'Manajemen Staff', icon: Shield },
+        { id: 'shift', label: 'Shift Kasir', icon: Clock },
       ],
     },
     {
@@ -504,7 +676,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 font-sans flex flex-col">
-      {/* HEADER BAR */}
+      {/* HEADER */}
       <header className="sticky top-0 z-30 bg-blue-950 text-white shadow-md">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0">
@@ -518,10 +690,10 @@ export default function App() {
             <div className="flex items-center gap-2.5 min-w-0">
               <BrandLogo size={32} />
               <div className="min-w-0">
-                <h1 className="font-bold text-sm sm:text-base leading-tight truncate">
-                  {currentMenuTitle}
-                </h1>
-                <p className="text-[11px] text-blue-200 truncate">{settings.storeName}</p>
+                <h1 className="font-bold text-sm sm:text-base leading-tight truncate">{currentMenuTitle}</h1>
+                <p className="text-[11px] text-blue-200 truncate">
+                  {settings.storeName} {activeShift ? `• Shift: ${activeShift.cashier}` : ''}
+                </p>
               </div>
             </div>
           </div>
@@ -559,13 +731,10 @@ export default function App() {
         </div>
       </header>
 
-      {/* DRAWER MENU SAMPING */}
+      {/* DRAWER */}
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex">
-          <div
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"
-            onClick={() => setDrawerOpen(false)}
-          />
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs" onClick={() => setDrawerOpen(false)} />
           <aside className="relative w-72 max-w-[85vw] bg-white h-full shadow-2xl flex flex-col z-10">
             <div className="bg-blue-950 text-white p-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -577,11 +746,7 @@ export default function App() {
                   </div>
                 </div>
               </div>
-              <button
-                onClick={() => setDrawerOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-blue-900"
-                aria-label="Tutup Menu"
-              >
+              <button onClick={() => setDrawerOpen(false)} className="p-1.5 rounded-lg hover:bg-blue-900" aria-label="Tutup Menu">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -614,11 +779,7 @@ export default function App() {
                             <span>{item.label}</span>
                           </span>
                           {item.stage && (
-                            <span
-                              className={`text-[10px] px-1.5 py-0.5 rounded-md ${
-                                isActive ? 'bg-blue-800 text-blue-100' : 'bg-slate-100 text-slate-500'
-                              }`}
-                            >
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded-md ${isActive ? 'bg-blue-800 text-blue-100' : 'bg-slate-100 text-slate-500'}`}>
                               {item.stage}
                             </span>
                           )}
@@ -647,7 +808,7 @@ export default function App() {
         </div>
       )}
 
-      {/* KONTEN HALAMAN */}
+      {/* KONTEN */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 pb-24 sm:pb-8">
         {activePage === 'kasir' && (
           <KasirPage
@@ -655,14 +816,17 @@ export default function App() {
             setProducts={setProducts}
             categories={categories}
             customers={customers}
+            setCustomers={setCustomers}
             transactions={transactions}
             setTransactions={setTransactions}
             kasbons={kasbons}
             setKasbons={setKasbons}
             stockHistory={stockHistory}
             setStockHistory={setStockHistory}
+            promos={promos}
             settings={settings}
             user={user}
+            canRefund={activeStaffProfile?.permissions?.refund ?? true}
             showToast={showToast}
             dbError={dbError}
           />
@@ -687,43 +851,110 @@ export default function App() {
         )}
 
         {activePage === 'kasbon' && (
-          <KasbonPage
-            kasbons={kasbons}
-            setKasbons={setKasbons}
-            customers={customers}
-            showToast={showToast}
-            dbError={dbError}
-          />
+          <KasbonPage kasbons={kasbons} setKasbons={setKasbons} customers={customers} showToast={showToast} dbError={dbError} />
         )}
 
         {activePage === 'laporan' && (
-          <LaporanPage
-            transactions={transactions}
-            products={products}
-            settings={settings}
-            showToast={showToast}
-          />
+          <LaporanPage transactions={transactions} products={products} settings={settings} showToast={showToast} />
         )}
 
         {activePage === 'pengaturan' && (
-          <PengaturanPage
-            settings={settings}
-            setSettings={setSettings}
-            onResetDemo={handleResetDemoData}
+          <PengaturanPage settings={settings} setSettings={setSettings} onResetDemo={handleResetDemoData} showToast={showToast} dbError={dbError} />
+        )}
+
+        {/* --- HALAMAN TAHAP 2 --- */}
+        {activePage === 'pembelian' && (
+          <PembelianDanPemasokPage
+            products={products}
+            setProducts={setProducts}
+            suppliers={suppliers}
+            setSuppliers={setSuppliers}
+            purchases={purchases}
+            setPurchases={setPurchases}
+            debts={debts}
+            setDebts={setDebts}
+            stockHistory={stockHistory}
+            setStockHistory={setStockHistory}
+            upsertDoc={upsertDoc}
+            deleteDoc={deleteDoc}
             showToast={showToast}
-            dbError={dbError}
           />
         )}
 
-        {['keuangan', 'staff', 'shift', 'ppob', 'ewallet', 'tokoonline', 'referral', 'bantuan'].includes(activePage) && (
-          <ComingSoonPage
-            title={currentMenuTitle}
-            onBackToKasir={() => setActivePage('kasir')}
+        {activePage === 'hutang' && (
+          <HutangPage
+            debts={debts}
+            setDebts={setDebts}
+            suppliers={suppliers}
+            upsertDoc={upsertDoc}
+            showToast={showToast}
           />
+        )}
+
+        {activePage === 'opname' && (
+          <StokOpnamePage
+            products={products}
+            setProducts={setProducts}
+            opnames={opnames}
+            setOpnames={setOpnames}
+            stockHistory={stockHistory}
+            setStockHistory={setStockHistory}
+            user={user}
+            upsertDoc={upsertDoc}
+            showToast={showToast}
+          />
+        )}
+
+        {activePage === 'pemasaran' && (
+          <PemasaranPage
+            promos={promos}
+            setPromos={setPromos}
+            customers={customers}
+            settings={settings}
+            upsertDoc={upsertDoc}
+            deleteDoc={deleteDoc}
+            showToast={showToast}
+          />
+        )}
+
+        {activePage === 'keuangan' && (
+          <KeuanganPage
+            transactions={transactions}
+            purchases={purchases}
+            financeEntries={financeEntries}
+            setFinanceEntries={setFinanceEntries}
+            upsertDoc={upsertDoc}
+            deleteDoc={deleteDoc}
+            showToast={showToast}
+          />
+        )}
+
+        {activePage === 'staff' && (
+          <StaffPage
+            staffList={staffList}
+            setStaffList={setStaffList}
+            upsertDoc={upsertDoc}
+            deleteDoc={deleteDoc}
+            showToast={showToast}
+          />
+        )}
+
+        {activePage === 'shift' && (
+          <ShiftPage
+            shifts={shifts}
+            setShifts={setShifts}
+            transactions={transactions}
+            user={user}
+            upsertDoc={upsertDoc}
+            showToast={showToast}
+          />
+        )}
+
+        {['ppob', 'ewallet', 'tokoonline', 'referral', 'bantuan'].includes(activePage) && (
+          <ComingSoonPage title={currentMenuTitle} onBackToKasir={() => setActivePage('kasir')} />
         )}
       </main>
 
-      {/* TOAST NOTIFICATION */}
       {toast && (
         <div className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl shadow-lg bg-blue-950 text-white text-sm font-medium flex items-center gap-2 border border-blue-800 max-w-[90vw]">
           {toast.type === 'error' ? (
@@ -739,9 +970,9 @@ export default function App() {
 }
 
 // ============================================================================
-// 1. HALAMAN LOGIN (MENDUKUNG SUPABASE AUTH & AKUN CONTOH)
+// 1. HALAMAN LOGIN
 // ============================================================================
-function LoginScreen({ onLogin, syncStatus }) {
+function LoginScreen({ onLogin, syncStatus, staffList }) {
   const [email, setEmail] = useState('pemilik@niagakasir.id');
   const [password, setPassword] = useState('pemilik123');
   const [loading, setLoading] = useState(false);
@@ -754,10 +985,7 @@ function LoginScreen({ onLogin, syncStatus }) {
     const em = email.trim().toLowerCase();
 
     try {
-      const { data, error: authErr } = await supabase.auth.signInWithPassword({
-        email: em,
-        password,
-      });
+      const { data, error: authErr } = await supabase.auth.signInWithPassword({ email: em, password });
       if (!authErr && data?.user) {
         onLogin({
           email: data.user.email,
@@ -767,20 +995,17 @@ function LoginScreen({ onLogin, syncStatus }) {
         setLoading(false);
         return;
       }
-    } catch (err) {
-      // fallback ke login akun contoh lokal bila belum ada user di Supabase Auth
-    }
+    } catch (err) {}
 
-    if (em === 'pemilik@niagakasir.id' && password === 'pemilik123') {
+    const matchedStaff = staffList?.find((s) => s.email.toLowerCase() === em && s.active !== false);
+    if (matchedStaff && password.length >= 4) {
+      onLogin({ email: matchedStaff.email, name: matchedStaff.name, role: matchedStaff.role });
+    } else if (em === 'pemilik@niagakasir.id' && password === 'pemilik123') {
       onLogin({ email: em, name: 'Pemilik Toko', role: 'pemilik' });
     } else if (em === 'kasir@niagakasir.id' && password === 'kasir123') {
       onLogin({ email: em, name: 'Kasir Ani', role: 'kasir' });
     } else if (em && password.length >= 4) {
-      onLogin({
-        email: em,
-        name: em.split('@')[0],
-        role: em.includes('kasir') ? 'kasir' : 'pemilik',
-      });
+      onLogin({ email: em, name: em.split('@')[0], role: em.includes('kasir') ? 'kasir' : 'pemilik' });
     } else {
       setError('Masukkan email yang valid dan kata sandi minimal 4 karakter.');
     }
@@ -791,24 +1016,16 @@ function LoginScreen({ onLogin, syncStatus }) {
     <div className="min-h-screen bg-gradient-to-b from-blue-950 via-blue-900 to-slate-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
         <div className="bg-blue-950 text-white p-6 text-center">
-          <div className="flex justify-center mb-3">
-            <BrandLogo size={52} />
-          </div>
+          <div className="flex justify-center mb-3"><BrandLogo size={52} /></div>
           <h1 className="text-2xl font-bold tracking-tight">NiagaKasir</h1>
-          <p className="text-sm text-blue-200 mt-1">Aplikasi Kasir Mudah & Lengkap untuk UMKM</p>
+          <p className="text-sm text-blue-200 mt-1">Aplikasi Kasir Lengkap UMKM — Tahap 1 & 2</p>
           <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 rounded-full bg-blue-900/80 text-blue-100">
             {syncStatus === 'online' ? (
-              <>
-                <Wifi className="w-3 h-3 text-emerald-400" />
-                <span>Terhubung ke Supabase</span>
-              </>
+              <><Wifi className="w-3 h-3 text-emerald-400" /><span>Terhubung ke Supabase</span></>
             ) : syncStatus === 'loading' ? (
               <span>Menghubungkan database...</span>
             ) : (
-              <>
-                <WifiOff className="w-3 h-3 text-amber-400" />
-                <span>Mode Lokal (offline)</span>
-              </>
+              <><WifiOff className="w-3 h-3 text-amber-400" /><span>Mode Lokal (offline)</span></>
             )}
           </div>
         </div>
@@ -816,60 +1033,27 @@ function LoginScreen({ onLogin, syncStatus }) {
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
             <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+              <AlertTriangle className="w-4 h-4 shrink-0" /><span>{error}</span>
             </div>
           )}
-
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1">Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="contoh@toko.id"
-              required
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 text-sm"
-            />
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 text-sm" />
           </div>
-
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1">Kata Sandi</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Masukkan kata sandi"
-              required
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 text-sm"
-            />
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 text-sm" />
           </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3 rounded-xl bg-blue-900 hover:bg-blue-800 disabled:bg-slate-400 text-white font-semibold text-sm transition-colors shadow-sm min-h-[44px]"
-          >
+          <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-blue-900 hover:bg-blue-800 disabled:bg-slate-400 text-white font-semibold text-sm min-h-[44px]">
             {loading ? 'Memproses...' : 'Masuk ke Kasir'}
           </button>
-
           <div className="pt-3 border-t border-slate-200">
-            <p className="text-xs text-slate-500 text-center mb-2.5">
-              Coba langsung dengan akun contoh:
-            </p>
+            <p className="text-xs text-slate-500 text-center mb-2.5">Coba langsung dengan akun contoh:</p>
             <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => onLogin({ email: 'pemilik@niagakasir.id', name: 'Pemilik Toko', role: 'pemilik' })}
-                className="px-3 py-2 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-semibold transition-colors"
-              >
+              <button type="button" onClick={() => onLogin({ email: 'pemilik@niagakasir.id', name: 'Pemilik Toko', role: 'pemilik' })} className="px-3 py-2 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-semibold">
                 Masuk sbg Pemilik
               </button>
-              <button
-                type="button"
-                onClick={() => onLogin({ email: 'kasir@niagakasir.id', name: 'Kasir Ani', role: 'kasir' })}
-                className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-semibold transition-colors"
-              >
+              <button type="button" onClick={() => onLogin({ email: 'kasir@niagakasir.id', name: 'Kasir Ani', role: 'kasir' })} className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-semibold">
                 Masuk sbg Kasir
               </button>
             </div>
@@ -881,12 +1065,12 @@ function LoginScreen({ onLogin, syncStatus }) {
 }
 
 // ============================================================================
-// 2. HALAMAN TRANSAKSI PENJUALAN (KASIR)
+// 2. HALAMAN KASIR (DENGAN DISKON, PROMO, PAJAK & BIAYA LAYANAN)
 // ============================================================================
 function KasirPage({
-  products, setProducts, categories, customers,
+  products, setProducts, categories, customers, setCustomers,
   transactions, setTransactions, kasbons, setKasbons,
-  stockHistory, setStockHistory, settings, user, showToast, dbError,
+  stockHistory, setStockHistory, promos, settings, user, canRefund, showToast, dbError,
 }) {
   const [subTab, setSubTab] = useState('kasir');
   const [search, setSearch] = useState('');
@@ -894,6 +1078,13 @@ function KasirPage({
   const [cart, setCart] = useState([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
+
+  // Diskon, Promo, Pajak, Biaya Layanan
+  const [txDiscount, setTxDiscount] = useState(0);
+  const [promoCodeInput, setPromoCodeInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState(null);
+  const [taxPercent, setTaxPercent] = useState(Number(settings.defaultTaxPercent) || 0);
+  const [serviceFee, setServiceFee] = useState(Number(settings.defaultServiceFee) || 0);
 
   const [scannerOpen, setScannerOpen] = useState(false);
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
@@ -904,14 +1095,40 @@ function KasirPage({
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
       const matchCat = selectedCat === 'semua' || p.categoryId === selectedCat;
-      const matchSearch =
-        !q || p.name.toLowerCase().includes(q) || (p.sku && p.sku.toLowerCase().includes(q));
+      const matchSearch = !q || p.name.toLowerCase().includes(q) || (p.sku && p.sku.toLowerCase().includes(q));
       return matchCat && matchSearch;
     });
   }, [products, search, selectedCat]);
 
-  const cartTotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const subtotal = cart.reduce((sum, item) => sum + Math.max(0, item.price - (item.itemDiscount || 0)) * item.qty, 0);
+  const promoDiscount = useMemo(() => {
+    if (!appliedPromo || subtotal < (appliedPromo.minPurchase || 0)) return 0;
+    return appliedPromo.type === 'percent'
+      ? Math.round((subtotal * appliedPromo.value) / 100)
+      : Math.min(appliedPromo.value, subtotal);
+  }, [appliedPromo, subtotal]);
+  const totalDiscount = Math.min(subtotal, (Number(txDiscount) || 0) + promoDiscount);
+  const afterDiscount = Math.max(0, subtotal - totalDiscount);
+  const taxAmount = Math.round((afterDiscount * (Number(taxPercent) || 0)) / 100);
+  const feeAmount = cart.length > 0 ? Number(serviceFee) || 0 : 0;
+  const cartTotal = afterDiscount + taxAmount + feeAmount;
   const cartCount = cart.reduce((sum, item) => sum + item.qty, 0);
+
+  const applyPromoCode = () => {
+    const code = promoCodeInput.trim().toUpperCase();
+    const found = promos.find((p) => p.active && p.code.toUpperCase() === code);
+    if (!found) {
+      showToast('Kode promo tidak ditemukan atau tidak aktif.', 'error');
+      setAppliedPromo(null);
+      return;
+    }
+    if (subtotal < (found.minPurchase || 0)) {
+      showToast(`Min. belanja ${formatRupiah(found.minPurchase)} untuk kode ${found.code}`, 'error');
+      return;
+    }
+    setAppliedPromo(found);
+    showToast(`Promo ${found.code} berhasil dipakai!`);
+  };
 
   const addToCart = (product) => {
     if (product.type === 'barang' && product.stock <= 0) {
@@ -929,15 +1146,7 @@ function KasirPage({
       }
       return [
         ...prev,
-        {
-          productId: product.id,
-          name: product.name,
-          price: product.price,
-          cost: product.cost,
-          qty: 1,
-          note: '',
-          type: product.type,
-        },
+        { productId: product.id, name: product.name, price: product.price, cost: product.cost, qty: 1, note: '', type: product.type, itemDiscount: 0 },
       ];
     });
   };
@@ -981,6 +1190,11 @@ function KasirPage({
       paymentMethod,
       cashReceived: paymentMethod === 'tunai' ? cashReceived : cartTotal,
       change: paymentMethod === 'tunai' ? Math.max(0, cashReceived - cartTotal) : 0,
+      subtotal,
+      discount: totalDiscount,
+      tax: taxAmount,
+      serviceFee: feeAmount,
+      promoCode: appliedPromo?.code || '',
       total: cartTotal,
       totalCost,
       status: 'selesai',
@@ -989,26 +1203,35 @@ function KasirPage({
 
     const newStockLogs = [];
     const updatedProducts = [];
-    const nextProducts = products.map((p) => {
-      const sold = cart.find((c) => c.productId === p.id);
-      if (!sold || p.type !== 'barang') return p;
-      const updated = { ...p, stock: Math.max(0, p.stock - sold.qty) };
-      updatedProducts.push(updated);
-      newStockLogs.push({
-        id: `STK-${Date.now()}-${p.id}`,
-        date: nowIso,
-        productId: p.id,
-        productName: p.name,
-        change: -sold.qty,
-        type: 'penjualan',
-        note: `Penjualan ${txId}`,
-      });
-      return updated;
-    });
-
-    setProducts(nextProducts);
+    setProducts((prev) =>
+      prev.map((p) => {
+        const sold = cart.find((c) => c.productId === p.id);
+        if (!sold || p.type !== 'barang') return p;
+        const updated = { ...p, stock: Math.max(0, p.stock - sold.qty) };
+        updatedProducts.push(updated);
+        newStockLogs.push({
+          id: `STK-${Date.now()}-${p.id}`,
+          date: nowIso,
+          productId: p.id,
+          productName: p.name,
+          change: -sold.qty,
+          type: 'penjualan',
+          note: `Penjualan ${txId}`,
+        });
+        return updated;
+      })
+    );
     if (newStockLogs.length > 0) setStockHistory((prev) => [...newStockLogs, ...prev]);
     setTransactions((prev) => [newTx, ...prev]);
+
+    // Tambah poin loyalitas pelanggan
+    if (cust && settings.pointsPerAmount > 0) {
+      const earned = Math.floor(cartTotal / settings.pointsPerAmount);
+      if (earned > 0) {
+        const updatedCust = { ...cust, points: (cust.points || 0) + earned };
+        setCustomers((prev) => prev.map((c) => (c.id === cust.id ? updatedCust : c)));
+      }
+    }
 
     let newKasbon = null;
     if (paymentMethod === 'kasbon' && cust) {
@@ -1028,33 +1251,32 @@ function KasirPage({
 
     setCart([]);
     setSelectedCustomerId('');
+    setTxDiscount(0);
+    setAppliedPromo(null);
+    setPromoCodeInput('');
     setPaymentModalOpen(false);
     setMobileCartOpen(false);
     setReceiptModalTx(newTx);
 
-    // Simpan ke Supabase
     const { error: txErr } = await supabase.from('transactions').insert(toDbTx(newTx));
     dbError(txErr, 'transaksi');
-    if (updatedProducts.length > 0) {
-      await supabase.from('products').upsert(updatedProducts.map(toDbProduct));
-    }
-    if (newStockLogs.length > 0) {
-      await supabase.from('stock_history').insert(newStockLogs.map(toDbStock));
-    }
-    if (newKasbon) {
-      await supabase.from('kasbons').insert(toDbKasbon(newKasbon));
-    }
+    if (updatedProducts.length > 0) await supabase.from('products').upsert(updatedProducts.map(toDbProduct));
+    if (newStockLogs.length > 0) await supabase.from('stock_history').insert(newStockLogs.map(toDbStock));
+    if (newKasbon) await supabase.from('kasbons').insert(toDbKasbon(newKasbon));
     showToast('Transaksi tersimpan & disinkronkan!');
   };
 
   const handleRefundTransaction = async (txId) => {
+    if (!canRefund) {
+      showToast('Anda tidak memiliki hak akses untuk batal/refund transaksi.', 'error');
+      return;
+    }
     const tx = transactions.find((t) => t.id === txId);
     if (!tx || tx.status === 'batal') return;
 
     const nowIso = new Date().toISOString();
     const restoreLogs = [];
     const restoredProducts = [];
-
     setProducts((prev) =>
       prev.map((p) => {
         const item = tx.items.find((i) => i.productId === p.id);
@@ -1074,38 +1296,35 @@ function KasirPage({
       })
     );
     if (restoreLogs.length > 0) setStockHistory((prev) => [...restoreLogs, ...prev]);
-    setTransactions((prev) =>
-      prev.map((t) => (t.id === txId ? { ...t, status: 'batal' } : t))
-    );
+    setTransactions((prev) => prev.map((t) => (t.id === txId ? { ...t, status: 'batal' } : t)));
 
     const { error } = await supabase.from('transactions').update({ status: 'batal' }).eq('id', txId);
     dbError(error, 'batal transaksi');
-    if (restoredProducts.length > 0) {
-      await supabase.from('products').upsert(restoredProducts.map(toDbProduct));
-    }
-    if (restoreLogs.length > 0) {
-      await supabase.from('stock_history').insert(restoreLogs.map(toDbStock));
-    }
+    if (restoredProducts.length > 0) await supabase.from('products').upsert(restoredProducts.map(toDbProduct));
+    if (restoreLogs.length > 0) await supabase.from('stock_history').insert(restoreLogs.map(toDbStock));
     showToast(`Transaksi ${txId} dibatalkan & stok dikembalikan.`);
+  };
+
+  const cartPanelProps = {
+    cart, customers, selectedCustomerId, setSelectedCustomerId,
+    updateCartQty,
+    removeFromCart: (id) => setCart((prev) => prev.filter((i) => i.productId !== id)),
+    onClearCart: () => { setCart([]); setTxDiscount(0); setAppliedPromo(null); },
+    onEditNote: (item) => setNoteModalItem(item),
+    subtotal, txDiscount, setTxDiscount, promoCodeInput, setPromoCodeInput,
+    appliedPromo, applyPromoCode, removePromo: () => setAppliedPromo(null),
+    totalDiscount, taxPercent, setTaxPercent, taxAmount, serviceFee, setServiceFee, feeAmount,
+    cartTotal,
+    onCheckout: () => setPaymentModalOpen(true),
   };
 
   return (
     <div className="space-y-4">
       <div className="flex gap-2 bg-white p-1.5 rounded-xl border border-slate-200 w-full sm:w-fit">
-        <button
-          onClick={() => setSubTab('kasir')}
-          className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
-            subTab === 'kasir' ? 'bg-blue-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
+        <button onClick={() => setSubTab('kasir')} className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm font-semibold ${subTab === 'kasir' ? 'bg-blue-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
           Layar Kasir
         </button>
-        <button
-          onClick={() => setSubTab('riwayat')}
-          className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
-            subTab === 'riwayat' ? 'bg-blue-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
+        <button onClick={() => setSubTab('riwayat')} className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm font-semibold ${subTab === 'riwayat' ? 'bg-blue-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
           Riwayat Transaksi ({transactions.length})
         </button>
       </div>
@@ -1116,137 +1335,67 @@ function KasirPage({
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Cari nama produk atau SKU..."
-                  className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
+                <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari nama produk atau SKU..." className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
               </div>
-              <button
-                onClick={() => setScannerOpen(true)}
-                className="px-3.5 py-2.5 bg-blue-900 hover:bg-blue-800 text-white rounded-xl text-sm font-semibold flex items-center gap-2 shrink-0 min-h-[44px]"
-              >
-                <Camera className="w-4 h-4" />
-                <span className="hidden sm:inline">Scan Barcode</span>
+              <button onClick={() => setScannerOpen(true)} className="px-3.5 py-2.5 bg-blue-900 hover:bg-blue-800 text-white rounded-xl text-sm font-semibold flex items-center gap-2 shrink-0 min-h-[44px]">
+                <Camera className="w-4 h-4" /><span className="hidden sm:inline">Scan Barcode</span>
               </button>
             </div>
 
             <div className="flex gap-2 overflow-x-auto pb-1">
-              <button
-                onClick={() => setSelectedCat('semua')}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors ${
-                  selectedCat === 'semua'
-                    ? 'bg-blue-900 text-white border-blue-900'
-                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
+              <button onClick={() => setSelectedCat('semua')} className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border ${selectedCat === 'semua' ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-slate-600 border-slate-200'}`}>
                 Semua ({products.length})
               </button>
               {categories.map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => setSelectedCat(c.id)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors ${
-                    selectedCat === c.id
-                      ? 'bg-blue-900 text-white border-blue-900'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-                  }`}
-                >
+                <button key={c.id} onClick={() => setSelectedCat(c.id)} className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border ${selectedCat === c.id ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-slate-600 border-slate-200'}`}>
                   {c.name}
                 </button>
               ))}
             </div>
 
-            {filteredProducts.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm">
-                Produk tidak ditemukan. Coba kata kunci lain.
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3">
-                {filteredProducts.map((p) => {
-                  const inCart = cart.find((i) => i.productId === p.id);
-                  const isLow = p.type === 'barang' && p.stock <= 5;
-                  const isOut = p.type === 'barang' && p.stock <= 0;
-                  return (
-                    <button
-                      key={p.id}
-                      onClick={() => addToCart(p)}
-                      disabled={isOut}
-                      className={`text-left bg-white rounded-2xl border p-3 transition-all flex flex-col justify-between relative ${
-                        isOut
-                          ? 'opacity-60 border-slate-200 cursor-not-allowed'
-                          : inCart
-                          ? 'border-blue-600 ring-2 ring-blue-100 shadow-sm'
-                          : 'border-slate-200 hover:border-blue-400 hover:shadow-sm'
-                      }`}
-                    >
-                      {inCart && (
-                        <span className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-blue-900 text-white text-xs font-bold flex items-center justify-center shadow">
-                          {inCart.qty}
-                        </span>
-                      )}
-                      <div>
-                        <div className="w-full h-20 rounded-xl bg-blue-50 flex items-center justify-center mb-2.5 overflow-hidden">
-                          {p.photo ? (
-                            <img src={p.photo} alt={p.name} className="w-full h-full object-cover" />
-                          ) : (
-                            <Package className="w-8 h-8 text-blue-800/60" />
-                          )}
-                        </div>
-                        <div className="font-semibold text-sm text-slate-800 line-clamp-2 leading-snug">
-                          {p.name}
-                        </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">{p.sku || '-'}</div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3">
+              {filteredProducts.map((p) => {
+                const inCart = cart.find((i) => i.productId === p.id);
+                const isLow = p.type === 'barang' && p.stock <= 5;
+                const isOut = p.type === 'barang' && p.stock <= 0;
+                return (
+                  <button
+                    key={p.id}
+                    onClick={() => addToCart(p)}
+                    disabled={isOut}
+                    className={`text-left bg-white rounded-2xl border p-3 transition-all flex flex-col justify-between relative ${
+                      isOut ? 'opacity-60 border-slate-200 cursor-not-allowed' : inCart ? 'border-blue-600 ring-2 ring-blue-100 shadow-sm' : 'border-slate-200 hover:border-blue-400 hover:shadow-sm'
+                    }`}
+                  >
+                    {inCart && (
+                      <span className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-blue-900 text-white text-xs font-bold flex items-center justify-center shadow">{inCart.qty}</span>
+                    )}
+                    <div>
+                      <div className="w-full h-20 rounded-xl bg-blue-50 flex items-center justify-center mb-2.5 overflow-hidden">
+                        {p.photo ? <img src={p.photo} alt={p.name} className="w-full h-full object-cover" /> : <Package className="w-8 h-8 text-blue-800/60" />}
                       </div>
-                      <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between gap-1">
-                        <span className="font-bold text-sm text-blue-900">{formatRupiah(p.price)}</span>
-                        <span
-                          className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium ${
-                            p.type === 'jasa'
-                              ? 'bg-teal-50 text-teal-700'
-                              : isOut
-                              ? 'bg-red-100 text-red-700'
-                              : isLow
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {p.type === 'jasa' ? 'Jasa' : isOut ? 'Habis' : `${p.stock} ${p.unit}`}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+                      <div className="font-semibold text-sm text-slate-800 line-clamp-2 leading-snug">{p.name}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">{p.sku || '-'}</div>
+                    </div>
+                    <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between gap-1">
+                      <span className="font-bold text-sm text-blue-900">{formatRupiah(p.price)}</span>
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium ${p.type === 'jasa' ? 'bg-teal-50 text-teal-700' : isOut ? 'bg-red-100 text-red-700' : isLow ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
+                        {p.type === 'jasa' ? 'Jasa' : isOut ? 'Habis' : `${p.stock} ${p.unit}`}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="hidden lg:block lg:col-span-5 xl:col-span-4 sticky top-20">
-            <CartPanel
-              cart={cart}
-              customers={customers}
-              selectedCustomerId={selectedCustomerId}
-              setSelectedCustomerId={setSelectedCustomerId}
-              updateCartQty={updateCartQty}
-              removeFromCart={(id) => setCart((prev) => prev.filter((i) => i.productId !== id))}
-              onClearCart={() => setCart([])}
-              onEditNote={(item) => setNoteModalItem(item)}
-              cartTotal={cartTotal}
-              onCheckout={() => setPaymentModalOpen(true)}
-            />
+            <CartPanel {...cartPanelProps} />
           </div>
 
           <div className="lg:hidden fixed bottom-0 left-0 right-0 z-20 bg-white border-t border-slate-200 p-3 shadow-lg">
-            <button
-              onClick={() => setMobileCartOpen(true)}
-              className="w-full bg-blue-900 hover:bg-blue-800 text-white rounded-xl px-4 py-3 flex items-center justify-between font-semibold text-sm min-h-[48px]"
-            >
-              <span className="flex items-center gap-2">
-                <ShoppingCart className="w-5 h-5" />
-                <span>Keranjang ({cartCount} item)</span>
-              </span>
+            <button onClick={() => setMobileCartOpen(true)} className="w-full bg-blue-900 hover:bg-blue-800 text-white rounded-xl px-4 py-3 flex items-center justify-between font-semibold text-sm min-h-[48px]">
+              <span className="flex items-center gap-2"><ShoppingCart className="w-5 h-5" /><span>Keranjang ({cartCount} item)</span></span>
               <span>{formatRupiah(cartTotal)}</span>
             </button>
           </div>
@@ -1255,27 +1404,10 @@ function KasirPage({
             <div className="lg:hidden fixed inset-0 z-50 bg-slate-900/60 flex items-end">
               <div className="w-full bg-white rounded-t-2xl max-h-[88vh] flex flex-col overflow-hidden">
                 <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-blue-950 text-white">
-                  <span className="font-bold flex items-center gap-2">
-                    <ShoppingCart className="w-5 h-5" /> Keranjang Belanja
-                  </span>
-                  <button onClick={() => setMobileCartOpen(false)} className="p-1">
-                    <X className="w-5 h-5" />
-                  </button>
+                  <span className="font-bold flex items-center gap-2"><ShoppingCart className="w-5 h-5" /> Keranjang Belanja</span>
+                  <button onClick={() => setMobileCartOpen(false)} className="p-1"><X className="w-5 h-5" /></button>
                 </div>
-                <div className="overflow-y-auto p-4">
-                  <CartPanel
-                    cart={cart}
-                    customers={customers}
-                    selectedCustomerId={selectedCustomerId}
-                    setSelectedCustomerId={setSelectedCustomerId}
-                    updateCartQty={updateCartQty}
-                    removeFromCart={(id) => setCart((prev) => prev.filter((i) => i.productId !== id))}
-                    onClearCart={() => setCart([])}
-                    onEditNote={(item) => setNoteModalItem(item)}
-                    cartTotal={cartTotal}
-                    onCheckout={() => setPaymentModalOpen(true)}
-                  />
-                </div>
+                <div className="overflow-y-auto p-4"><CartPanel {...cartPanelProps} /></div>
               </div>
             </div>
           )}
@@ -1292,43 +1424,21 @@ function KasirPage({
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-sm text-blue-950">{tx.id}</span>
-                    <span
-                      className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${
-                        tx.status === 'batal'
-                          ? 'bg-red-100 text-red-700'
-                          : 'bg-emerald-100 text-emerald-700'
-                      }`}
-                    >
+                    <span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${tx.status === 'batal' ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>
                       {tx.status === 'batal' ? 'Dibatalkan / Refund' : 'Selesai'}
                     </span>
-                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 font-medium uppercase">
-                      {tx.paymentMethod}
-                    </span>
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 font-medium uppercase">{tx.paymentMethod}</span>
+                    {tx.promoCode && <span className="text-[11px] px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 font-medium">Promo: {tx.promoCode}</span>}
                   </div>
-                  <div className="text-xs text-slate-500 mt-1">
-                    {formatTanggal(tx.date)} • Pelanggan: {tx.customerName} • Kasir: {tx.cashier}
-                  </div>
-                  <div className="text-xs text-slate-600 mt-1">
-                    {tx.items.map((i) => `${i.name} (${i.qty}x)`).join(', ')}
-                  </div>
+                  <div className="text-xs text-slate-500 mt-1">{formatTanggal(tx.date)} • Pelanggan: {tx.customerName} • Kasir: {tx.cashier}</div>
+                  <div className="text-xs text-slate-600 mt-1">{tx.items.map((i) => `${i.name} (${i.qty}x)`).join(', ')}</div>
                 </div>
-
                 <div className="flex items-center justify-between sm:justify-end gap-3">
                   <div className="font-bold text-base text-slate-900">{formatRupiah(tx.total)}</div>
                   <div className="flex gap-1.5">
-                    <button
-                      onClick={() => setReceiptModalTx(tx)}
-                      className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-semibold flex items-center gap-1"
-                    >
-                      <Eye className="w-3.5 h-3.5" /> Struk
-                    </button>
+                    <button onClick={() => setReceiptModalTx(tx)} className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-semibold flex items-center gap-1"><Eye className="w-3.5 h-3.5" /> Struk</button>
                     {tx.status !== 'batal' && (
-                      <button
-                        onClick={() => handleRefundTransaction(tx.id)}
-                        className="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold flex items-center gap-1"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" /> Batal
-                      </button>
+                      <button onClick={() => handleRefundTransaction(tx.id)} className="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold flex items-center gap-1"><RotateCcw className="w-3.5 h-3.5" /> Batal</button>
                     )}
                   </div>
                 </div>
@@ -1339,73 +1449,41 @@ function KasirPage({
       )}
 
       {noteModalItem && (
-        <ModalWrapper title={`Catatan: ${noteModalItem.name}`} onClose={() => setNoteModalItem(null)}>
+        <ModalWrapper title={`Catatan & Diskon: ${noteModalItem.name}`} onClose={() => setNoteModalItem(null)}>
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const val = e.target.note.value;
-              setCart((prev) =>
-                prev.map((i) => (i.productId === noteModalItem.productId ? { ...i, note: val } : i))
-              );
+              const noteVal = e.target.note.value;
+              const discVal = Math.max(0, Number(e.target.itemDiscount.value) || 0);
+              setCart((prev) => prev.map((i) => (i.productId === noteModalItem.productId ? { ...i, note: noteVal, itemDiscount: discVal } : i)));
               setNoteModalItem(null);
             }}
-            className="space-y-4"
+            className="space-y-3"
           >
-            <input
-              name="note"
-              defaultValue={noteModalItem.note}
-              placeholder="Contoh: Es sedikit, tanpa gula, bungkus terpisah..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
-              autoFocus
-            />
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Catatan Item</label>
+              <input name="note" defaultValue={noteModalItem.note} placeholder="Contoh: Es sedikit, tanpa gula..." className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Diskon per Item (Rp)</label>
+              <input name="itemDiscount" type="number" min="0" defaultValue={noteModalItem.itemDiscount || 0} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
             <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setNoteModalItem(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-blue-900 text-white text-sm font-semibold"
-              >
-                Simpan Catatan
-              </button>
+              <button type="button" onClick={() => setNoteModalItem(null)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium">Batal</button>
+              <button type="submit" className="px-4 py-2 rounded-xl bg-blue-900 text-white text-sm font-semibold">Simpan</button>
             </div>
           </form>
         </ModalWrapper>
       )}
 
       {scannerOpen && (
-        <BarcodeScannerModal
-          products={products}
-          onDetected={(prod) => {
-            addToCart(prod);
-            setScannerOpen(false);
-            showToast(`Produk ${prod.name} ditambahkan!`);
-          }}
-          onClose={() => setScannerOpen(false)}
-        />
+        <BarcodeScannerModal products={products} onDetected={(prod) => { addToCart(prod); setScannerOpen(false); showToast(`Produk ${prod.name} ditambahkan!`); }} onClose={() => setScannerOpen(false)} />
       )}
-
       {paymentModalOpen && (
-        <PaymentModal
-          total={cartTotal}
-          settings={settings}
-          selectedCustomer={customers.find((c) => c.id === selectedCustomerId)}
-          onClose={() => setPaymentModalOpen(false)}
-          onConfirm={completeTransaction}
-        />
+        <PaymentModal total={cartTotal} settings={settings} selectedCustomer={customers.find((c) => c.id === selectedCustomerId)} onClose={() => setPaymentModalOpen(false)} onConfirm={completeTransaction} />
       )}
-
       {receiptModalTx && (
-        <ReceiptModal
-          tx={receiptModalTx}
-          settings={settings}
-          onClose={() => setReceiptModalTx(null)}
-          showToast={showToast}
-        />
+        <ReceiptModal tx={receiptModalTx} settings={settings} onClose={() => setReceiptModalTx(null)} showToast={showToast} />
       )}
     </div>
   );
@@ -1413,110 +1491,116 @@ function KasirPage({
 
 function CartPanel({
   cart, customers, selectedCustomerId, setSelectedCustomerId,
-  updateCartQty, removeFromCart, onClearCart, onEditNote, cartTotal, onCheckout,
+  updateCartQty, removeFromCart, onClearCart, onEditNote,
+  subtotal, txDiscount, setTxDiscount, promoCodeInput, setPromoCodeInput,
+  appliedPromo, applyPromoCode, removePromo, totalDiscount,
+  taxPercent, setTaxPercent, taxAmount, serviceFee, setServiceFee, feeAmount,
+  cartTotal, onCheckout,
 }) {
+  const [showExtras, setShowExtras] = useState(false);
+
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
       <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-        <span className="font-bold text-slate-800 flex items-center gap-2">
-          <ShoppingCart className="w-4 h-4 text-blue-900" /> Keranjang
-        </span>
-        {cart.length > 0 && (
-          <button
-            onClick={onClearCart}
-            className="text-xs text-red-600 hover:text-red-700 font-semibold"
-          >
-            Kosongkan
-          </button>
-        )}
+        <span className="font-bold text-slate-800 flex items-center gap-2"><ShoppingCart className="w-4 h-4 text-blue-900" /> Keranjang</span>
+        {cart.length > 0 && <button onClick={onClearCart} className="text-xs text-red-600 font-semibold">Kosongkan</button>}
       </div>
 
       <div className="p-3 border-b border-slate-100">
-        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-          Pelanggan (Opsional, wajib jika Kasbon)
-        </label>
-        <select
-          value={selectedCustomerId}
-          onChange={(e) => setSelectedCustomerId(e.target.value)}
-          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-        >
+        <label className="block text-[11px] font-semibold text-slate-500 mb-1">Pelanggan (Opsional, wajib jika Kasbon)</label>
+        <select value={selectedCustomerId} onChange={(e) => setSelectedCustomerId(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
           <option value="">Pelanggan Umum</option>
           {customers.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name} ({c.phone})
-            </option>
+            <option key={c.id} value={c.id}>{c.name} ({c.points || 0} poin)</option>
           ))}
         </select>
       </div>
 
-      <div className="divide-y divide-slate-100 max-h-[340px] overflow-y-auto">
+      <div className="divide-y divide-slate-100 max-h-[260px] overflow-y-auto">
         {cart.length === 0 ? (
-          <div className="p-8 text-center text-slate-400 text-sm">
-            Belum ada produk dipilih. Ketuk produk di sebelah kiri untuk menambahkan.
-          </div>
+          <div className="p-6 text-center text-slate-400 text-sm">Belum ada produk dipilih.</div>
         ) : (
-          cart.map((item) => (
-            <div key={item.productId} className="p-3 space-y-2">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="font-semibold text-sm text-slate-800 truncate">{item.name}</div>
-                  <div className="text-xs text-slate-500">{formatRupiah(item.price)}</div>
-                  {item.note && (
-                    <div className="text-[11px] text-blue-700 bg-blue-50 px-2 py-0.5 rounded mt-1 inline-block">
-                      Catatan: {item.note}
+          cart.map((item) => {
+            const effPrice = Math.max(0, item.price - (item.itemDiscount || 0));
+            return (
+              <div key={item.productId} className="p-3 space-y-1.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-sm text-slate-800 truncate">{item.name}</div>
+                    <div className="text-xs text-slate-500">
+                      {formatRupiah(effPrice)}
+                      {item.itemDiscount > 0 && <span className="text-emerald-700 ml-1">(disk. {formatRupiah(item.itemDiscount)})</span>}
                     </div>
-                  )}
+                    {item.note && <div className="text-[11px] text-blue-700 bg-blue-50 px-2 py-0.5 rounded mt-0.5 inline-block">{item.note}</div>}
+                  </div>
+                  <div className="font-bold text-sm text-slate-900 shrink-0">{formatRupiah(effPrice * item.qty)}</div>
                 </div>
-                <div className="font-bold text-sm text-slate-900 shrink-0">
-                  {formatRupiah(item.price * item.qty)}
-                </div>
-              </div>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => onEditNote(item)}
-                    className="text-xs text-slate-500 hover:text-blue-700 underline"
-                  >
-                    {item.note ? 'Ubah catatan' : '+ Catatan'}
-                  </button>
-                  <button
-                    onClick={() => removeFromCart(item.productId)}
-                    className="text-xs text-red-500 hover:text-red-700"
-                  >
-                    Hapus
-                  </button>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => updateCartQty(item.productId, -1)}
-                    className="w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center hover:bg-slate-100"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="w-6 text-center text-sm font-bold">{item.qty}</span>
-                  <button
-                    onClick={() => updateCartQty(item.productId, 1)}
-                    className="w-8 h-8 rounded-lg bg-blue-900 text-white flex items-center justify-center hover:bg-blue-800"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => onEditNote(item)} className="text-xs text-slate-500 hover:text-blue-700 underline">Catatan/Diskon</button>
+                    <button onClick={() => removeFromCart(item.productId)} className="text-xs text-red-500">Hapus</button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => updateCartQty(item.productId, -1)} className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center"><Minus className="w-3 h-3" /></button>
+                    <span className="w-5 text-center text-sm font-bold">{item.qty}</span>
+                    <button onClick={() => updateCartQty(item.productId, 1)} className="w-7 h-7 rounded-lg bg-blue-900 text-white flex items-center justify-center"><Plus className="w-3 h-3" /></button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
 
-      <div className="p-4 bg-slate-50 border-t border-slate-200 space-y-3">
-        <div className="flex items-center justify-between">
+      {/* Promo, Diskon, Pajak & Biaya */}
+      {cart.length > 0 && (
+        <div className="p-3 border-t border-slate-100 space-y-2 bg-slate-50/60">
+          <div className="flex gap-1.5">
+            <input value={promoCodeInput} onChange={(e) => setPromoCodeInput(e.target.value)} placeholder="Kode promo (mis: HEMAT10)" className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs uppercase bg-white" />
+            <button type="button" onClick={applyPromoCode} className="px-3 py-1.5 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-900 text-xs font-semibold">Pakai</button>
+          </div>
+          {appliedPromo && (
+            <div className="flex items-center justify-between text-[11px] bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-lg">
+              <span>Promo <strong>{appliedPromo.code}</strong> aktif</span>
+              <button onClick={removePromo} className="text-red-600 font-bold">×</button>
+            </div>
+          )}
+          <button type="button" onClick={() => setShowExtras((v) => !v)} className="text-xs text-blue-800 font-semibold flex items-center gap-1">
+            <Percent className="w-3.5 h-3.5" /> {showExtras ? 'Sembunyikan' : 'Atur'} Diskon / Pajak / Biaya Layanan
+          </button>
+          {showExtras && (
+            <div className="grid grid-cols-3 gap-1.5 pt-1">
+              <div>
+                <label className="text-[10px] text-slate-500">Diskon (Rp)</label>
+                <input type="number" min="0" value={txDiscount} onChange={(e) => setTxDiscount(e.target.value)} className="w-full px-2 py-1 rounded-lg border border-slate-200 text-xs bg-white" />
+              </div>
+              <div>
+                <label className="text-[10px] text-slate-500">Pajak (%)</label>
+                <input type="number" min="0" max="100" value={taxPercent} onChange={(e) => setTaxPercent(e.target.value)} className="w-full px-2 py-1 rounded-lg border border-slate-200 text-xs bg-white" />
+              </div>
+              <div>
+                <label className="text-[10px] text-slate-500">Biaya (Rp)</label>
+                <input type="number" min="0" value={serviceFee} onChange={(e) => setServiceFee(e.target.value)} className="w-full px-2 py-1 rounded-lg border border-slate-200 text-xs bg-white" />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="p-4 bg-slate-50 border-t border-slate-200 space-y-1.5">
+        {cart.length > 0 && (totalDiscount > 0 || taxAmount > 0 || feeAmount > 0) && (
+          <div className="text-xs text-slate-600 space-y-0.5 pb-1">
+            <div className="flex justify-between"><span>Subtotal</span><span>{formatRupiah(subtotal)}</span></div>
+            {totalDiscount > 0 && <div className="flex justify-between text-emerald-700"><span>Diskon</span><span>-{formatRupiah(totalDiscount)}</span></div>}
+            {taxAmount > 0 && <div className="flex justify-between"><span>Pajak ({taxPercent}%)</span><span>{formatRupiah(taxAmount)}</span></div>}
+            {feeAmount > 0 && <div className="flex justify-between"><span>Biaya Layanan</span><span>{formatRupiah(feeAmount)}</span></div>}
+          </div>
+        )}
+        <div className="flex items-center justify-between pt-1">
           <span className="text-sm text-slate-600 font-medium">Total Tagihan</span>
           <span className="text-xl font-bold text-blue-950">{formatRupiah(cartTotal)}</span>
         </div>
-        <button
-          disabled={cart.length === 0}
-          onClick={onCheckout}
-          className="w-full py-3 rounded-xl bg-blue-900 hover:bg-blue-800 disabled:bg-slate-300 text-white font-bold text-sm transition-colors min-h-[46px]"
-        >
+        <button disabled={cart.length === 0} onClick={onCheckout} className="w-full py-3 rounded-xl bg-blue-900 hover:bg-blue-800 disabled:bg-slate-300 text-white font-bold text-sm min-h-[46px] mt-2">
           Bayar Sekarang
         </button>
       </div>
@@ -1524,7 +1608,7 @@ function CartPanel({
   );
 }
 
-// --- MODAL SCAN BARCODE (KAMERA + MANUAL) ---
+// --- MODAL SCAN, BAYAR, STRUK ---
 function BarcodeScannerModal({ products, onDetected, onClose }) {
   const videoRef = useRef(null);
   const [camError, setCamError] = useState('');
@@ -1534,37 +1618,26 @@ function BarcodeScannerModal({ products, onDetected, onClose }) {
     let stream = null;
     const startCam = async () => {
       try {
-        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'environment' },
-          });
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-          }
+        if (navigator.mediaDevices?.getUserMedia) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          if (videoRef.current) videoRef.current.srcObject = stream;
         } else {
-          setCamError('Kamera tidak tersedia di perangkat/peramban ini.');
+          setCamError('Kamera tidak tersedia di perangkat ini.');
         }
       } catch (e) {
-        setCamError('Izin kamera belum diberikan atau tidak tersedia. Gunakan input SKU di bawah.');
+        setCamError('Izin kamera belum diberikan. Gunakan input SKU di bawah.');
       }
     };
     startCam();
-    return () => {
-      if (stream) stream.getTracks().forEach((t) => t.stop());
-    };
+    return () => { if (stream) stream.getTracks().forEach((t) => t.stop()); };
   }, []);
 
   const handleManualSubmit = (e) => {
     e.preventDefault();
     const q = manualSku.trim().toLowerCase();
-    const found = products.find(
-      (p) => (p.sku && p.sku.toLowerCase() === q) || p.name.toLowerCase().includes(q)
-    );
-    if (found) {
-      onDetected(found);
-    } else {
-      setCamError(`SKU "${manualSku}" tidak ditemukan.`);
-    }
+    const found = products.find((p) => (p.sku && p.sku.toLowerCase() === q) || p.name.toLowerCase().includes(q));
+    if (found) onDetected(found);
+    else setCamError(`SKU "${manualSku}" tidak ditemukan.`);
   };
 
   return (
@@ -1577,31 +1650,14 @@ function BarcodeScannerModal({ products, onDetected, onClose }) {
               <div className="absolute inset-6 border-2 border-blue-400/80 rounded-lg pointer-events-none" />
             </>
           ) : (
-            <div className="p-4 text-center text-xs text-slate-300 space-y-2">
-              <Camera className="w-8 h-8 mx-auto text-slate-400" />
-              <p>{camError}</p>
-            </div>
+            <div className="p-4 text-center text-xs text-slate-300 space-y-2"><Camera className="w-8 h-8 mx-auto text-slate-400" /><p>{camError}</p></div>
           )}
         </div>
-
         <form onSubmit={handleManualSubmit} className="space-y-2">
-          <label className="block text-xs font-semibold text-slate-600">
-            Atau ketik / tempel kode SKU (contoh: MIN-001, SMB-001):
-          </label>
+          <label className="block text-xs font-semibold text-slate-600">Atau ketik kode SKU (contoh: MIN-001):</label>
           <div className="flex gap-2">
-            <input
-              type="text"
-              value={manualSku}
-              onChange={(e) => setManualSku(e.target.value)}
-              placeholder="Masukkan kode SKU..."
-              className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
-            />
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-xl bg-blue-900 text-white text-sm font-semibold"
-            >
-              Cari
-            </button>
+            <input value={manualSku} onChange={(e) => setManualSku(e.target.value)} placeholder="Masukkan kode SKU..." className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <button type="submit" className="px-4 py-2 rounded-xl bg-blue-900 text-white text-sm font-semibold">Cari</button>
           </div>
         </form>
       </div>
@@ -1609,7 +1665,6 @@ function BarcodeScannerModal({ products, onDetected, onClose }) {
   );
 }
 
-// --- MODAL PEMBAYARAN ---
 function PaymentModal({ total, settings, selectedCustomer, onClose, onConfirm }) {
   const activeMethods = [
     settings.paymentMethods.tunai && { id: 'tunai', label: 'Tunai', icon: Banknote },
@@ -1624,10 +1679,7 @@ function PaymentModal({ total, settings, selectedCustomer, onClose, onConfirm })
 
   const cashNum = Number(cashReceived) || 0;
   const change = cashNum - total;
-
-  const quickAmounts = [total, 10000, 20000, 50000, 100000].filter(
-    (v, idx, arr) => v >= total && arr.indexOf(v) === idx
-  );
+  const quickAmounts = [total, 10000, 20000, 50000, 100000].filter((v, idx, arr) => v >= total && arr.indexOf(v) === idx);
 
   return (
     <ModalWrapper title="Pilih Metode Pembayaran" onClose={onClose}>
@@ -1636,47 +1688,22 @@ function PaymentModal({ total, settings, selectedCustomer, onClose, onConfirm })
           <span className="text-sm font-medium text-blue-900">Total Bayar</span>
           <span className="text-xl font-bold text-blue-950">{formatRupiah(total)}</span>
         </div>
-
         <div className="grid grid-cols-2 gap-2">
           {activeMethods.map((m) => {
             const Icon = m.icon;
             return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setMethod(m.id)}
-                className={`p-3 rounded-xl border text-sm font-semibold flex items-center gap-2 transition-colors ${
-                  method === m.id
-                    ? 'bg-blue-900 text-white border-blue-900'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{m.label}</span>
+              <button key={m.id} type="button" onClick={() => setMethod(m.id)} className={`p-3 rounded-xl border text-sm font-semibold flex items-center gap-2 ${method === m.id ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-slate-700 border-slate-200'}`}>
+                <Icon className="w-4 h-4 shrink-0" /><span className="truncate">{m.label}</span>
               </button>
             );
           })}
         </div>
-
         {method === 'tunai' && (
           <div className="space-y-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Uang Diterima (Rp)</label>
-              <input
-                type="number"
-                value={cashReceived}
-                onChange={(e) => setCashReceived(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-base font-bold focus:outline-none focus:ring-2 focus:ring-blue-600"
-              />
-            </div>
+            <input type="number" value={cashReceived} onChange={(e) => setCashReceived(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-base font-bold" />
             <div className="flex flex-wrap gap-1.5">
               {quickAmounts.map((amt) => (
-                <button
-                  key={amt}
-                  type="button"
-                  onClick={() => setCashReceived(String(amt))}
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 text-slate-800 text-xs font-semibold"
-                >
+                <button key={amt} type="button" onClick={() => setCashReceived(String(amt))} className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 text-slate-800 text-xs font-semibold">
                   {amt === total ? 'Uang Pas' : formatRupiah(amt)}
                 </button>
               ))}
@@ -1689,55 +1716,31 @@ function PaymentModal({ total, settings, selectedCustomer, onClose, onConfirm })
             </div>
           </div>
         )}
-
         {method === 'transfer' && (
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm space-y-1">
             <div className="font-semibold text-slate-800">Transfer ke Rekening Toko:</div>
             <div className="text-blue-900 font-bold">{settings.bankInfo}</div>
-            <div className="text-xs text-slate-500">Pastikan dana sudah masuk sebelum konfirmasi.</div>
           </div>
         )}
-
         {method === 'qris' && (
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-2">
-            <div className="w-28 h-28 mx-auto bg-white border-2 border-slate-300 rounded-xl flex items-center justify-center">
-              <QrCode className="w-20 h-20 text-blue-950" />
-            </div>
-            <div className="text-xs text-slate-600">
-              Minta pelanggan memindai QRIS toko Anda (mode manual), lalu tekan Konfirmasi.
-            </div>
+            <div className="w-28 h-28 mx-auto bg-white border-2 border-slate-300 rounded-xl flex items-center justify-center"><QrCode className="w-20 h-20 text-blue-950" /></div>
+            <div className="text-xs text-slate-600">Pindai QRIS toko (mode manual), lalu konfirmasi.</div>
           </div>
         )}
-
         {method === 'kasbon' && (
           <div className="space-y-2">
             {!selectedCustomer ? (
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
-                Pelanggan belum dipilih. Tutup jendela ini dan pilih pelanggan di keranjang terlebih dahulu.
-              </div>
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">Pilih pelanggan di keranjang terlebih dahulu untuk Kasbon.</div>
             ) : (
               <>
-                <div className="p-3 rounded-xl bg-blue-50 text-xs text-blue-900">
-                  Dicatat sebagai kasbon atas nama: <strong>{selectedCustomer.name}</strong>
-                </div>
-                <input
-                  type="text"
-                  value={kasbonNote}
-                  onChange={(e) => setKasbonNote(e.target.value)}
-                  placeholder="Catatan jatuh tempo / keterangan (opsional)"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                />
+                <div className="p-3 rounded-xl bg-blue-50 text-xs text-blue-900">Kasbon atas nama: <strong>{selectedCustomer.name}</strong></div>
+                <input value={kasbonNote} onChange={(e) => setKasbonNote(e.target.value)} placeholder="Catatan jatuh tempo (opsional)" className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
               </>
             )}
           </div>
         )}
-
-        <button
-          type="button"
-          disabled={(method === 'tunai' && change < 0) || (method === 'kasbon' && !selectedCustomer)}
-          onClick={() => onConfirm({ paymentMethod: method, cashReceived: cashNum, kasbonNote })}
-          className="w-full py-3 rounded-xl bg-blue-900 hover:bg-blue-800 disabled:bg-slate-300 text-white font-bold text-sm min-h-[46px]"
-        >
+        <button type="button" disabled={(method === 'tunai' && change < 0) || (method === 'kasbon' && !selectedCustomer)} onClick={() => onConfirm({ paymentMethod: method, cashReceived: cashNum, kasbonNote })} className="w-full py-3 rounded-xl bg-blue-900 hover:bg-blue-800 disabled:bg-slate-300 text-white font-bold text-sm min-h-[46px]">
           Konfirmasi & Cetak Struk
         </button>
       </div>
@@ -1745,7 +1748,6 @@ function PaymentModal({ total, settings, selectedCustomer, onClose, onConfirm })
   );
 }
 
-// --- MODAL STRUK DIGITAL ---
 function ReceiptModal({ tx, settings, onClose, showToast }) {
   const [copied, setCopied] = useState(false);
 
@@ -1760,10 +1762,11 @@ function ReceiptModal({ tx, settings, onClose, showToast }) {
       ...(settings.showCashierOnReceipt ? [`Kasir: ${tx.cashier}`] : []),
       `Pelanggan: ${tx.customerName}`,
       '--------------------------------',
-      ...tx.items.map(
-        (i) => `${i.name}\n  ${i.qty} x ${formatRupiah(i.price)} = ${formatRupiah(i.qty * i.price)}`
-      ),
+      ...tx.items.map((i) => `${i.name}\n  ${i.qty} x ${formatRupiah(i.price - (i.itemDiscount || 0))} = ${formatRupiah(i.qty * Math.max(0, i.price - (i.itemDiscount || 0)))}`),
       '--------------------------------',
+      ...(tx.discount > 0 ? [`Diskon: -${formatRupiah(tx.discount)}`] : []),
+      ...(tx.tax > 0 ? [`Pajak: ${formatRupiah(tx.tax)}`] : []),
+      ...(tx.serviceFee > 0 ? [`Biaya Layanan: ${formatRupiah(tx.serviceFee)}`] : []),
       `*TOTAL: ${formatRupiah(tx.total)}*`,
       `Bayar (${tx.paymentMethod.toUpperCase()}): ${formatRupiah(tx.cashReceived)}`,
       ...(tx.paymentMethod === 'tunai' ? [`Kembali: ${formatRupiah(tx.change)}`] : []),
@@ -1775,30 +1778,18 @@ function ReceiptModal({ tx, settings, onClose, showToast }) {
 
   const handleCopy = () => {
     const text = buildReceiptText();
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).catch(() => {});
-    } else {
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(() => {});
+    else {
       const ta = document.createElement('textarea');
       ta.value = text;
       document.body.appendChild(ta);
       ta.select();
-      try {
-        document.execCommand('copy');
-      } catch (e) {}
+      try { document.execCommand('copy'); } catch (e) {}
       document.body.removeChild(ta);
     }
     setCopied(true);
-    showToast('Struk disalin ke papan klip!');
+    showToast('Struk disalin!');
     setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleWhatsApp = () => {
-    const url = `https://wa.me/?text=${encodeURIComponent(buildReceiptText())}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
-  };
-
-  const handlePrint = () => {
-    window.print();
   };
 
   return (
@@ -1822,56 +1813,26 @@ function ReceiptModal({ tx, settings, onClose, showToast }) {
               <div key={idx}>
                 <div className="font-semibold">{i.name}</div>
                 <div className="flex justify-between">
-                  <span>
-                    {i.qty} x {formatRupiah(i.price)}
-                  </span>
-                  <span>{formatRupiah(i.qty * i.price)}</span>
+                  <span>{i.qty} x {formatRupiah(Math.max(0, i.price - (i.itemDiscount || 0)))}</span>
+                  <span>{formatRupiah(i.qty * Math.max(0, i.price - (i.itemDiscount || 0)))}</span>
                 </div>
-                {i.note && <div className="text-[10px] text-slate-500">Cat: {i.note}</div>}
               </div>
             ))}
           </div>
           <div className="border-t border-dashed border-slate-300 pt-2 space-y-0.5">
-            <div className="flex justify-between font-bold text-sm">
-              <span>TOTAL</span>
-              <span>{formatRupiah(tx.total)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Bayar ({tx.paymentMethod.toUpperCase()})</span>
-              <span>{formatRupiah(tx.cashReceived)}</span>
-            </div>
-            {tx.paymentMethod === 'tunai' && (
-              <div className="flex justify-between">
-                <span>Kembalian</span>
-                <span>{formatRupiah(tx.change)}</span>
-              </div>
-            )}
+            {tx.discount > 0 && <div className="flex justify-between"><span>Diskon</span><span>-{formatRupiah(tx.discount)}</span></div>}
+            {tx.tax > 0 && <div className="flex justify-between"><span>Pajak</span><span>{formatRupiah(tx.tax)}</span></div>}
+            {tx.serviceFee > 0 && <div className="flex justify-between"><span>Biaya Layanan</span><span>{formatRupiah(tx.serviceFee)}</span></div>}
+            <div className="flex justify-between font-bold text-sm"><span>TOTAL</span><span>{formatRupiah(tx.total)}</span></div>
+            <div className="flex justify-between"><span>Bayar ({tx.paymentMethod.toUpperCase()})</span><span>{formatRupiah(tx.cashReceived)}</span></div>
+            {tx.paymentMethod === 'tunai' && <div className="flex justify-between"><span>Kembalian</span><span>{formatRupiah(tx.change)}</span></div>}
           </div>
-          <div className="border-t border-dashed border-slate-300 pt-2 text-center text-[11px]">
-            {settings.receiptFooter}
-          </div>
+          <div className="border-t border-dashed border-slate-300 pt-2 text-center text-[11px]">{settings.receiptFooter}</div>
         </div>
-
         <div className="grid grid-cols-3 gap-2">
-          <button
-            onClick={handleWhatsApp}
-            className="py-2.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
-          >
-            <MessageCircle className="w-4 h-4" /> WhatsApp
-          </button>
-          <button
-            onClick={handlePrint}
-            className="py-2.5 px-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
-          >
-            <Printer className="w-4 h-4" /> Cetak
-          </button>
-          <button
-            onClick={handleCopy}
-            className="py-2.5 px-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5"
-          >
-            {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-            {copied ? 'Disalin' : 'Salin'}
-          </button>
+          <button onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(buildReceiptText())}`, '_blank', 'noopener,noreferrer')} className="py-2.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5"><MessageCircle className="w-4 h-4" /> WhatsApp</button>
+          <button onClick={() => window.print()} className="py-2.5 px-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5"><Printer className="w-4 h-4" /> Cetak</button>
+          <button onClick={handleCopy} className="py-2.5 px-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5">{copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}{copied ? 'Disalin' : 'Salin'}</button>
         </div>
       </div>
     </ModalWrapper>
@@ -1879,7 +1840,7 @@ function ReceiptModal({ tx, settings, onClose, showToast }) {
 }
 
 // ============================================================================
-// 3. HALAMAN MANAJEMEN (PRODUK, KATEGORI, STOK, PELANGGAN, KASBON)
+// 3. HALAMAN MANAJEMEN (TAHAP 1)
 // ============================================================================
 function ManajemenPage({
   products, setProducts, categories, setCategories,
@@ -1887,7 +1848,6 @@ function ManajemenPage({
   stockHistory, setStockHistory, showToast, dbError,
 }) {
   const [activeTab, setActiveTab] = useState('produk');
-
   const tabs = [
     { id: 'produk', label: 'Barang & Jasa', icon: Package },
     { id: 'kategori', label: 'Kategori', icon: Layers },
@@ -1902,108 +1862,37 @@ function ManajemenPage({
         {tabs.map((t) => {
           const Icon = t.icon;
           return (
-            <button
-              key={t.id}
-              onClick={() => setActiveTab(t.id)}
-              className={`px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 whitespace-nowrap border transition-colors ${
-                activeTab === t.id
-                  ? 'bg-blue-900 text-white border-blue-900'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-blue-50'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{t.label}</span>
+            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 whitespace-nowrap border ${activeTab === t.id ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-blue-50'}`}>
+              <Icon className="w-4 h-4" /><span>{t.label}</span>
             </button>
           );
         })}
       </div>
-
-      {activeTab === 'produk' && (
-        <ProdukManager
-          products={products}
-          setProducts={setProducts}
-          categories={categories}
-          showToast={showToast}
-          dbError={dbError}
-        />
-      )}
-      {activeTab === 'kategori' && (
-        <KategoriManager
-          categories={categories}
-          setCategories={setCategories}
-          products={products}
-          showToast={showToast}
-          dbError={dbError}
-        />
-      )}
-      {activeTab === 'stok' && (
-        <StokManager
-          products={products}
-          setProducts={setProducts}
-          stockHistory={stockHistory}
-          setStockHistory={setStockHistory}
-          showToast={showToast}
-          dbError={dbError}
-        />
-      )}
-      {activeTab === 'pelanggan' && (
-        <PelangganManager
-          customers={customers}
-          setCustomers={setCustomers}
-          transactions={transactions}
-          showToast={showToast}
-          dbError={dbError}
-        />
-      )}
-      {activeTab === 'kasbon' && (
-        <KasbonPage
-          kasbons={kasbons}
-          setKasbons={setKasbons}
-          customers={customers}
-          showToast={showToast}
-          dbError={dbError}
-        />
-      )}
+      {activeTab === 'produk' && <ProdukManager products={products} setProducts={setProducts} categories={categories} showToast={showToast} dbError={dbError} />}
+      {activeTab === 'kategori' && <KategoriManager categories={categories} setCategories={setCategories} products={products} showToast={showToast} dbError={dbError} />}
+      {activeTab === 'stok' && <StokManager products={products} setProducts={setProducts} stockHistory={stockHistory} setStockHistory={setStockHistory} showToast={showToast} dbError={dbError} />}
+      {activeTab === 'pelanggan' && <PelangganManager customers={customers} setCustomers={setCustomers} transactions={transactions} showToast={showToast} dbError={dbError} />}
+      {activeTab === 'kasbon' && <KasbonPage kasbons={kasbons} setKasbons={setKasbons} customers={customers} showToast={showToast} dbError={dbError} />}
     </div>
   );
 }
 
-// --- SUB-HALAMAN: BARANG & JASA ---
 function ProdukManager({ products, setProducts, categories, showToast, dbError }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState('');
-
-  const [form, setForm] = useState({
-    name: '', sku: '', price: '', cost: '', stock: '', unit: 'pcs', categoryId: '', type: 'barang', photo: '',
-  });
+  const [form, setForm] = useState({ name: '', sku: '', price: '', cost: '', stock: '', unit: 'pcs', categoryId: '', type: 'barang', photo: '' });
 
   const openAdd = () => {
     setEditing(null);
-    setForm({
-      name: '', sku: '', price: '', cost: '', stock: '10', unit: 'pcs',
-      categoryId: categories[0]?.id || '', type: 'barang', photo: '',
-    });
+    setForm({ name: '', sku: '', price: '', cost: '', stock: '10', unit: 'pcs', categoryId: categories[0]?.id || '', type: 'barang', photo: '' });
     setModalOpen(true);
   };
-
   const openEdit = (p) => {
     setEditing(p);
-    setForm({
-      name: p.name, sku: p.sku, price: String(p.price), cost: String(p.cost),
-      stock: String(p.stock), unit: p.unit, categoryId: p.categoryId, type: p.type, photo: p.photo || '',
-    });
+    setForm({ name: p.name, sku: p.sku, price: String(p.price), cost: String(p.cost), stock: String(p.stock), unit: p.unit, categoryId: p.categoryId, type: p.type, photo: p.photo || '' });
     setModalOpen(true);
   };
-
-  const handlePhotoUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setForm((f) => ({ ...f, photo: String(reader.result || '') }));
-    reader.readAsDataURL(file);
-  };
-
   const handleSave = async (e) => {
     e.preventDefault();
     const payload = {
@@ -2018,214 +1907,71 @@ function ProdukManager({ products, setProducts, categories, showToast, dbError }
       type: form.type,
       photo: form.photo,
     };
-
-    if (editing) {
-      setProducts((prev) => prev.map((p) => (p.id === editing.id ? payload : p)));
-    } else {
-      setProducts((prev) => [payload, ...prev]);
-    }
+    if (editing) setProducts((prev) => prev.map((p) => (p.id === editing.id ? payload : p)));
+    else setProducts((prev) => [payload, ...prev]);
     setModalOpen(false);
-
     const { error } = await supabase.from('products').upsert(toDbProduct(payload));
-    if (!dbError(error, 'produk')) {
-      showToast(editing ? 'Produk diperbarui & tersinkron!' : 'Produk ditambahkan & tersinkron!');
-    }
+    if (!dbError(error, 'produk')) showToast(editing ? 'Produk diperbarui!' : 'Produk ditambahkan!');
   };
-
   const handleDelete = async (id, name) => {
     setProducts((prev) => prev.filter((p) => p.id !== id));
     const { error } = await supabase.from('products').delete().eq('id', id);
-    if (!dbError(error, 'hapus produk')) {
-      showToast(`Produk "${name}" dihapus.`);
-    }
+    if (!dbError(error, 'hapus produk')) showToast(`Produk "${name}" dihapus.`);
   };
-
-  const filtered = products.filter(
-    (p) =>
-      p.name.toLowerCase().includes(search.toLowerCase()) ||
-      (p.sku && p.sku.toLowerCase().includes(search.toLowerCase()))
-  );
+  const filtered = products.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()) || (p.sku && p.sku.toLowerCase().includes(search.toLowerCase())));
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
       <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-sm">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari produk atau SKU..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm"
-          />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari produk atau SKU..." className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm" />
         </div>
-        <button
-          onClick={openAdd}
-          className="px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold flex items-center justify-center gap-2"
-        >
-          <Plus className="w-4 h-4" /> Tambah Barang / Jasa
-        </button>
+        <button onClick={openAdd} className="px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold flex items-center justify-center gap-2"><Plus className="w-4 h-4" /> Tambah Barang / Jasa</button>
       </div>
-
       <div className="divide-y divide-slate-100">
-        {filtered.map((p) => {
-          const catName = categories.find((c) => c.id === p.categoryId)?.name || 'Tanpa Kategori';
-          return (
-            <div key={p.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center shrink-0 overflow-hidden">
-                  {p.photo ? (
-                    <img src={p.photo} alt={p.name} className="w-full h-full object-cover" />
-                  ) : (
-                    <Package className="w-6 h-6 text-blue-800" />
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <div className="font-semibold text-sm text-slate-800 truncate">{p.name}</div>
-                  <div className="text-xs text-slate-500">
-                    {p.sku} • {catName} • {p.type === 'jasa' ? 'Jasa' : `Stok: ${p.stock} ${p.unit}`}
-                  </div>
-                  <div className="text-xs font-bold text-blue-900 mt-0.5">
-                    Jual: {formatRupiah(p.price)}{' '}
-                    <span className="text-slate-400 font-normal">| Modal: {formatRupiah(p.cost)}</span>
-                  </div>
-                </div>
+        {filtered.map((p) => (
+          <div key={p.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center shrink-0 overflow-hidden">
+                {p.photo ? <img src={p.photo} alt={p.name} className="w-full h-full object-cover" /> : <Package className="w-6 h-6 text-blue-800" />}
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  onClick={() => openEdit(p)}
-                  className="p-2 rounded-lg bg-slate-100 hover:bg-blue-100 text-slate-700"
-                  title="Ubah"
-                >
-                  <Edit3 className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => handleDelete(p.id, p.name)}
-                  className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600"
-                  title="Hapus"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+              <div className="min-w-0">
+                <div className="font-semibold text-sm text-slate-800 truncate">{p.name}</div>
+                <div className="text-xs text-slate-500">{p.sku} • {categories.find((c) => c.id === p.categoryId)?.name || '-'} • {p.type === 'jasa' ? 'Jasa' : `Stok: ${p.stock} ${p.unit}`}</div>
+                <div className="text-xs font-bold text-blue-900 mt-0.5">Jual: {formatRupiah(p.price)} <span className="text-slate-400 font-normal">| Modal: {formatRupiah(p.cost)}</span></div>
               </div>
             </div>
-          );
-        })}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button onClick={() => openEdit(p)} className="p-2 rounded-lg bg-slate-100 hover:bg-blue-100 text-slate-700"><Edit3 className="w-4 h-4" /></button>
+              <button onClick={() => handleDelete(p.id, p.name)} className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600"><Trash2 className="w-4 h-4" /></button>
+            </div>
+          </div>
+        ))}
       </div>
-
       {modalOpen && (
         <ModalWrapper title={editing ? 'Ubah Produk' : 'Tambah Barang / Jasa'} onClose={() => setModalOpen(false)}>
           <form onSubmit={handleSave} className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setForm((f) => ({ ...f, type: 'barang' }))}
-                className={`py-2 rounded-xl border text-xs font-semibold ${
-                  form.type === 'barang' ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-slate-700'
-                }`}
-              >
-                Barang Fisik
-              </button>
-              <button
-                type="button"
-                onClick={() => setForm((f) => ({ ...f, type: 'jasa' }))}
-                className={`py-2 rounded-xl border text-xs font-semibold ${
-                  form.type === 'jasa' ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-slate-700'
-                }`}
-              >
-                Jasa / Layanan
-              </button>
+              <button type="button" onClick={() => setForm((f) => ({ ...f, type: 'barang' }))} className={`py-2 rounded-xl border text-xs font-semibold ${form.type === 'barang' ? 'bg-blue-900 text-white border-blue-900' : 'bg-white'}`}>Barang Fisik</button>
+              <button type="button" onClick={() => setForm((f) => ({ ...f, type: 'jasa' }))} className={`py-2 rounded-xl border text-xs font-semibold ${form.type === 'jasa' ? 'bg-blue-900 text-white border-blue-900' : 'bg-white'}`}>Jasa / Layanan</button>
             </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Nama Produk / Jasa *</label>
-              <input
-                required
-                value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-              />
-            </div>
-
+            <input required placeholder="Nama Produk / Jasa *" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
             <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">SKU / Barcode</label>
-                <input
-                  value={form.sku}
-                  onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value }))}
-                  placeholder="Otomatis jika kosong"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
-                <select
-                  value={form.categoryId}
-                  onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
-                >
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-              </div>
+              <input value={form.sku} onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value }))} placeholder="SKU / Barcode" className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              <select value={form.categoryId} onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
             </div>
-
             <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Harga Jual (Rp) *</label>
-                <input
-                  type="number"
-                  required
-                  value={form.price}
-                  onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Harga Modal (Rp)</label>
-                <input
-                  type="number"
-                  value={form.cost}
-                  onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                />
-              </div>
+              <input type="number" required placeholder="Harga Jual (Rp) *" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              <input type="number" placeholder="Harga Modal (Rp)" value={form.cost} onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
             </div>
-
             <div className="grid grid-cols-2 gap-2">
-              {form.type === 'barang' && (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Stok Awal</label>
-                  <input
-                    type="number"
-                    value={form.stock}
-                    onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                  />
-                </div>
-              )}
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Satuan</label>
-                <input
-                  value={form.unit}
-                  onChange={(e) => setForm((f) => ({ ...f, unit: e.target.value }))}
-                  placeholder="pcs / kg / cup"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                />
-              </div>
+              {form.type === 'barang' && <input type="number" placeholder="Stok" value={form.stock} onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />}
+              <input placeholder="Satuan (pcs/kg/cup)" value={form.unit} onChange={(e) => setForm((f) => ({ ...f, unit: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
             </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Foto Produk (Opsional)</label>
-              <input type="file" accept="image/*" onChange={handlePhotoUpload} className="text-xs text-slate-500" />
-            </div>
-
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-blue-900 text-white font-semibold text-sm"
-            >
-              Simpan Produk
-            </button>
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-900 text-white font-semibold text-sm">Simpan Produk</button>
           </form>
         </ModalWrapper>
       )}
@@ -2233,96 +1979,45 @@ function ProdukManager({ products, setProducts, categories, showToast, dbError }
   );
 }
 
-// --- SUB-HALAMAN: KATEGORI ---
 function KategoriManager({ categories, setCategories, products, showToast, dbError }) {
   const [name, setName] = useState('');
   const [editingId, setEditingId] = useState(null);
-
   const handleSave = async (e) => {
     e.preventDefault();
     if (!name.trim()) return;
-    const cat = editingId
-      ? { id: editingId, name: name.trim(), color: '#1e3a8a' }
-      : { id: `kat-${Date.now()}`, name: name.trim(), color: '#1e3a8a' };
-
-    if (editingId) {
-      setCategories((prev) => prev.map((c) => (c.id === editingId ? cat : c)));
-      setEditingId(null);
-    } else {
-      setCategories((prev) => [...prev, cat]);
-    }
+    const cat = editingId ? { id: editingId, name: name.trim(), color: '#1e3a8a' } : { id: `kat-${Date.now()}`, name: name.trim(), color: '#1e3a8a' };
+    if (editingId) { setCategories((prev) => prev.map((c) => (c.id === editingId ? cat : c))); setEditingId(null); }
+    else setCategories((prev) => [...prev, cat]);
     setName('');
-
     const { error } = await supabase.from('categories').upsert(cat);
-    if (!dbError(error, 'kategori')) {
-      showToast('Kategori tersinkron!');
-    }
+    if (!dbError(error, 'kategori')) showToast('Kategori tersinkron!');
   };
-
-  const handleDelete = async (c) => {
-    setCategories((prev) => prev.filter((item) => item.id !== c.id));
-    const { error } = await supabase.from('categories').delete().eq('id', c.id);
-    if (!dbError(error, 'hapus kategori')) {
-      showToast(`Kategori "${c.name}" dihapus.`);
-    }
-  };
-
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
       <form onSubmit={handleSave} className="flex gap-2">
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Nama kategori baru..."
-          className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-          required
-        />
-        <button type="submit" className="px-4 py-2.5 rounded-xl bg-blue-900 text-white text-sm font-semibold">
-          {editingId ? 'Simpan' : 'Tambah'}
-        </button>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama kategori baru..." className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" required />
+        <button type="submit" className="px-4 py-2.5 rounded-xl bg-blue-900 text-white text-sm font-semibold">{editingId ? 'Simpan' : 'Tambah'}</button>
       </form>
-
       <div className="divide-y divide-slate-100">
-        {categories.map((c) => {
-          const count = products.filter((p) => p.categoryId === c.id).length;
-          return (
-            <div key={c.id} className="py-3 flex items-center justify-between">
-              <div>
-                <div className="font-semibold text-sm text-slate-800">{c.name}</div>
-                <div className="text-xs text-slate-500">{count} produk</div>
-              </div>
-              <div className="flex gap-1.5">
-                <button
-                  onClick={() => {
-                    setEditingId(c.id);
-                    setName(c.name);
-                  }}
-                  className="p-2 rounded-lg bg-slate-100 hover:bg-blue-100 text-slate-700"
-                >
-                  <Edit3 className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => handleDelete(c)}
-                  className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
+        {categories.map((c) => (
+          <div key={c.id} className="py-3 flex items-center justify-between">
+            <div><div className="font-semibold text-sm text-slate-800">{c.name}</div><div className="text-xs text-slate-500">{products.filter((p) => p.categoryId === c.id).length} produk</div></div>
+            <div className="flex gap-1.5">
+              <button onClick={() => { setEditingId(c.id); setName(c.name); }} className="p-2 rounded-lg bg-slate-100 text-slate-700"><Edit3 className="w-4 h-4" /></button>
+              <button onClick={async () => { setCategories((prev) => prev.filter((item) => item.id !== c.id)); await supabase.from('categories').delete().eq('id', c.id); showToast('Kategori dihapus.'); }} className="p-2 rounded-lg bg-red-50 text-red-600"><Trash2 className="w-4 h-4" /></button>
             </div>
-          );
-        })}
+          </div>
+        ))}
       </div>
     </div>
   );
 }
 
-// --- SUB-HALAMAN: MANAJEMEN STOK ---
 function StokManager({ products, setProducts, stockHistory, setStockHistory, showToast, dbError }) {
   const [adjustItem, setAdjustItem] = useState(null);
   const [adjustType, setAdjustType] = useState('masuk');
   const [qty, setQty] = useState('5');
   const [note, setNote] = useState('');
-
   const barangList = products.filter((p) => p.type === 'barang');
   const lowStock = barangList.filter((p) => p.stock <= 5);
 
@@ -2332,145 +2027,58 @@ function StokManager({ products, setProducts, stockHistory, setStockHistory, sho
     if (num <= 0 || !adjustItem) return;
     const delta = adjustType === 'masuk' ? num : -num;
     const updatedProduct = { ...adjustItem, stock: Math.max(0, adjustItem.stock + delta) };
-    const log = {
-      id: `STK-${Date.now()}`,
-      date: new Date().toISOString(),
-      productId: adjustItem.id,
-      productName: adjustItem.name,
-      change: delta,
-      type: adjustType,
-      note: note.trim() || (adjustType === 'masuk' ? 'Penambahan stok manual' : 'Pengurangan stok manual'),
-    };
-
+    const log = { id: `STK-${Date.now()}`, date: new Date().toISOString(), productId: adjustItem.id, productName: adjustItem.name, change: delta, type: adjustType, note: note.trim() || 'Penyesuaian stok manual' };
     setProducts((prev) => prev.map((p) => (p.id === adjustItem.id ? updatedProduct : p)));
     setStockHistory((prev) => [log, ...prev]);
     setAdjustItem(null);
     setNote('');
-
     const { error } = await supabase.from('products').upsert(toDbProduct(updatedProduct));
     await supabase.from('stock_history').insert(toDbStock(log));
-    if (!dbError(error, 'stok')) {
-      showToast(`Stok ${adjustItem.name} disesuaikan & tersinkron!`);
-    }
+    if (!dbError(error, 'stok')) showToast(`Stok ${adjustItem.name} disesuaikan!`);
   };
 
   return (
     <div className="space-y-4">
       {lowStock.length > 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2">
-          <div className="font-bold text-sm text-amber-900 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4" /> Peringatan Stok Menipis ({lowStock.length} produk)
-          </div>
+          <div className="font-bold text-sm text-amber-900 flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> Peringatan Stok Menipis ({lowStock.length})</div>
           <div className="flex flex-wrap gap-2">
-            {lowStock.map((p) => (
-              <span key={p.id} className="text-xs bg-white border border-amber-300 text-amber-900 px-2.5 py-1 rounded-lg font-medium">
-                {p.name}: sisa {p.stock} {p.unit}
-              </span>
-            ))}
+            {lowStock.map((p) => <span key={p.id} className="text-xs bg-white border border-amber-300 text-amber-900 px-2.5 py-1 rounded-lg font-medium">{p.name}: sisa {p.stock} {p.unit}</span>)}
           </div>
         </div>
       )}
-
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        <div className="p-4 border-b border-slate-200 font-bold text-sm text-slate-800">
-          Daftar Stok Barang
-        </div>
+        <div className="p-4 border-b border-slate-200 font-bold text-sm">Daftar Stok Barang</div>
         <div className="divide-y divide-slate-100">
           {barangList.map((p) => (
             <div key={p.id} className="p-3.5 flex items-center justify-between gap-3">
-              <div>
-                <div className="font-semibold text-sm text-slate-800">{p.name}</div>
-                <div className="text-xs text-slate-500">
-                  Stok saat ini:{' '}
-                  <strong className={p.stock <= 5 ? 'text-red-600' : 'text-blue-900'}>
-                    {p.stock} {p.unit}
-                  </strong>
-                </div>
-              </div>
-              <button
-                onClick={() => {
-                  setAdjustItem(p);
-                  setAdjustType('masuk');
-                  setQty('10');
-                }}
-                className="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-semibold"
-              >
-                + / - Stok
-              </button>
+              <div><div className="font-semibold text-sm">{p.name}</div><div className="text-xs text-slate-500">Stok: <strong className={p.stock <= 5 ? 'text-red-600' : 'text-blue-900'}>{p.stock} {p.unit}</strong></div></div>
+              <button onClick={() => { setAdjustItem(p); setAdjustType('masuk'); setQty('10'); }} className="px-3 py-2 rounded-xl bg-blue-50 text-blue-900 text-xs font-semibold">+ / - Stok</button>
             </div>
           ))}
         </div>
       </div>
-
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        <div className="p-4 border-b border-slate-200 font-bold text-sm text-slate-800">
-          Riwayat Pergerakan Stok
-        </div>
+        <div className="p-4 border-b border-slate-200 font-bold text-sm">Riwayat Pergerakan Stok</div>
         <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
           {stockHistory.map((h) => (
             <div key={h.id} className="p-3.5 flex items-center justify-between gap-2 text-xs">
-              <div>
-                <div className="font-semibold text-slate-800">{h.productName}</div>
-                <div className="text-slate-500">{formatTanggal(h.date)} • {h.note}</div>
-              </div>
-              <span
-                className={`font-bold px-2.5 py-1 rounded-full ${
-                  h.change >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'
-                }`}
-              >
-                {h.change >= 0 ? `+${h.change}` : h.change}
-              </span>
+              <div><div className="font-semibold">{h.productName}</div><div className="text-slate-500">{formatTanggal(h.date)} • {h.note}</div></div>
+              <span className={`font-bold px-2.5 py-1 rounded-full ${h.change >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>{h.change >= 0 ? `+${h.change}` : h.change}</span>
             </div>
           ))}
         </div>
       </div>
-
       {adjustItem && (
         <ModalWrapper title={`Sesuaikan Stok: ${adjustItem.name}`} onClose={() => setAdjustItem(null)}>
           <form onSubmit={handleAdjust} className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setAdjustType('masuk')}
-                className={`py-2 rounded-xl border text-xs font-semibold ${
-                  adjustType === 'masuk' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white'
-                }`}
-              >
-                + Tambah Stok
-              </button>
-              <button
-                type="button"
-                onClick={() => setAdjustType('keluar')}
-                className={`py-2 rounded-xl border text-xs font-semibold ${
-                  adjustType === 'keluar' ? 'bg-red-600 text-white border-red-600' : 'bg-white'
-                }`}
-              >
-                - Kurangi Stok
-              </button>
+              <button type="button" onClick={() => setAdjustType('masuk')} className={`py-2 rounded-xl border text-xs font-semibold ${adjustType === 'masuk' ? 'bg-emerald-600 text-white' : 'bg-white'}`}>+ Tambah</button>
+              <button type="button" onClick={() => setAdjustType('keluar')} className={`py-2 rounded-xl border text-xs font-semibold ${adjustType === 'keluar' ? 'bg-red-600 text-white' : 'bg-white'}`}>- Kurangi</button>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Jumlah ({adjustItem.unit})</label>
-              <input
-                type="number"
-                min="1"
-                required
-                value={qty}
-                onChange={(e) => setQty(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Catatan</label>
-              <input
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Contoh: Belanja kulakan / barang rusak"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-              />
-            </div>
-            <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-900 text-white font-semibold text-sm">
-              Simpan Perubahan Stok
-            </button>
+            <input type="number" min="1" required value={qty} onChange={(e) => setQty(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Catatan" className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-900 text-white font-semibold text-sm">Simpan</button>
           </form>
         </ModalWrapper>
       )}
@@ -2478,119 +2086,65 @@ function StokManager({ products, setProducts, stockHistory, setStockHistory, sho
   );
 }
 
-// --- SUB-HALAMAN: PELANGGAN ---
 function PelangganManager({ customers, setCustomers, transactions, showToast, dbError }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [historyCust, setHistoryCust] = useState(null);
   const [form, setForm] = useState({ name: '', phone: '', address: '', notes: '' });
-
   const handleAdd = async (e) => {
     e.preventDefault();
-    const newCust = { id: `pel-${Date.now()}`, ...form };
+    const newCust = { id: `pel-${Date.now()}`, ...form, points: 0 };
     setCustomers((prev) => [newCust, ...prev]);
     setForm({ name: '', phone: '', address: '', notes: '' });
     setModalOpen(false);
-
-    const { error } = await supabase.from('customers').insert(newCust);
-    if (!dbError(error, 'pelanggan')) {
-      showToast('Pelanggan baru ditambahkan & tersinkron!');
-    }
+    const { error } = await supabase.from('customers').insert({ id: newCust.id, name: newCust.name, phone: newCust.phone, address: newCust.address, notes: newCust.notes });
+    if (!dbError(error, 'pelanggan')) showToast('Pelanggan baru ditambahkan!');
   };
-
   return (
     <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
       <div className="p-4 border-b border-slate-200 flex items-center justify-between">
-        <h2 className="font-bold text-sm text-slate-800">Daftar Pelanggan ({customers.length})</h2>
-        <button
-          onClick={() => setModalOpen(true)}
-          className="px-3.5 py-2 rounded-xl bg-blue-900 text-white text-xs font-semibold flex items-center gap-1.5"
-        >
-          <Plus className="w-4 h-4" /> Tambah Pelanggan
-        </button>
+        <h2 className="font-bold text-sm">Daftar Pelanggan ({customers.length})</h2>
+        <button onClick={() => setModalOpen(true)} className="px-3.5 py-2 rounded-xl bg-blue-900 text-white text-xs font-semibold flex items-center gap-1.5"><Plus className="w-4 h-4" /> Tambah</button>
       </div>
-
       <div className="divide-y divide-slate-100">
         {customers.map((c) => {
           const custTx = transactions.filter((t) => t.customerId === c.id && t.status !== 'batal');
-          const totalSpent = custTx.reduce((s, t) => s + t.total, 0);
           return (
             <div key={c.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <div className="font-semibold text-sm text-slate-800">{c.name}</div>
+                <div className="font-semibold text-sm flex items-center gap-2">
+                  <span>{c.name}</span>
+                  <span className="text-[11px] bg-blue-50 text-blue-800 px-2 py-0.5 rounded-full font-semibold">{c.points || 0} Poin</span>
+                </div>
                 <div className="text-xs text-slate-500">{c.phone} • {c.address}</div>
-                {c.notes && <div className="text-xs text-blue-700 mt-0.5">Catatan: {c.notes}</div>}
               </div>
               <div className="flex items-center gap-3">
-                <div className="text-right">
-                  <div className="text-xs text-slate-500">{custTx.length} transaksi</div>
-                  <div className="text-sm font-bold text-blue-900">{formatRupiah(totalSpent)}</div>
-                </div>
-                <button
-                  onClick={() => setHistoryCust(c)}
-                  className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-900 text-xs font-semibold"
-                >
-                  Riwayat
-                </button>
+                <div className="text-right"><div className="text-xs text-slate-500">{custTx.length} trx</div><div className="text-sm font-bold text-blue-900">{formatRupiah(custTx.reduce((s, t) => s + t.total, 0))}</div></div>
+                <button onClick={() => setHistoryCust(c)} className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-900 text-xs font-semibold">Riwayat</button>
               </div>
             </div>
           );
         })}
       </div>
-
       {modalOpen && (
         <ModalWrapper title="Tambah Pelanggan" onClose={() => setModalOpen(false)}>
           <form onSubmit={handleAdd} className="space-y-3">
-            <input
-              required
-              placeholder="Nama Pelanggan *"
-              value={form.name}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-            />
-            <input
-              required
-              placeholder="Nomor HP / WhatsApp *"
-              value={form.phone}
-              onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-            />
-            <input
-              placeholder="Alamat"
-              value={form.address}
-              onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-            />
-            <input
-              placeholder="Catatan (opsional)"
-              value={form.notes}
-              onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-            />
-            <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-900 text-white text-sm font-semibold">
-              Simpan Pelanggan
-            </button>
+            <input required placeholder="Nama Pelanggan *" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <input required placeholder="No HP / WA *" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <input placeholder="Alamat" value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <input placeholder="Catatan" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-900 text-white text-sm font-semibold">Simpan</button>
           </form>
         </ModalWrapper>
       )}
-
       {historyCust && (
-        <ModalWrapper title={`Riwayat Belanja: ${historyCust.name}`} onClose={() => setHistoryCust(null)}>
+        <ModalWrapper title={`Riwayat: ${historyCust.name}`} onClose={() => setHistoryCust(null)}>
           <div className="space-y-2 max-h-72 overflow-y-auto">
-            {transactions.filter((t) => t.customerId === historyCust.id).length === 0 ? (
-              <p className="text-sm text-slate-500 text-center py-4">Belum ada riwayat transaksi.</p>
-            ) : (
-              transactions
-                .filter((t) => t.customerId === historyCust.id)
-                .map((t) => (
-                  <div key={t.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex justify-between">
-                    <div>
-                      <div className="font-bold text-blue-950">{t.id}</div>
-                      <div className="text-slate-500">{formatTanggal(t.date)}</div>
-                    </div>
-                    <div className="font-bold text-slate-800">{formatRupiah(t.total)}</div>
-                  </div>
-                ))
-            )}
+            {transactions.filter((t) => t.customerId === historyCust.id).map((t) => (
+              <div key={t.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex justify-between">
+                <div><div className="font-bold text-blue-950">{t.id}</div><div className="text-slate-500">{formatTanggal(t.date)}</div></div>
+                <div className="font-bold">{formatRupiah(t.total)}</div>
+              </div>
+            ))}
           </div>
         </ModalWrapper>
       )}
@@ -2599,7 +2153,7 @@ function PelangganManager({ customers, setCustomers, transactions, showToast, db
 }
 
 // ============================================================================
-// 4. HALAMAN KASBON (AKSES CEPAT & MANAJEMEN)
+// 4. HALAMAN KASBON
 // ============================================================================
 function KasbonPage({ kasbons, setKasbons, customers, showToast, dbError }) {
   const [payModal, setPayModal] = useState(null);
@@ -2618,83 +2172,39 @@ function KasbonPage({ kasbons, setKasbons, customers, showToast, dbError }) {
     if (amt <= 0 || !payModal) return;
     const sisa = payModal.totalAmount - payModal.paidAmount;
     const actualPay = Math.min(amt, sisa);
-
     const updatedKasbon = {
       ...payModal,
       paidAmount: payModal.paidAmount + actualPay,
-      payments: [
-        ...payModal.payments,
-        {
-          id: `PAY-${Date.now()}`,
-          date: new Date().toISOString(),
-          amount: actualPay,
-          note: payNote.trim() || 'Cicilan kasbon',
-        },
-      ],
+      payments: [...payModal.payments, { id: `PAY-${Date.now()}`, date: new Date().toISOString(), amount: actualPay, note: payNote.trim() || 'Cicilan kasbon' }],
     };
-
     setKasbons((prev) => prev.map((k) => (k.id === payModal.id ? updatedKasbon : k)));
-    setPayModal(null);
-    setPayAmount('');
-    setPayNote('');
-
+    setPayModal(null); setPayAmount(''); setPayNote('');
     const { error } = await supabase.from('kasbons').upsert(toDbKasbon(updatedKasbon));
-    if (!dbError(error, 'pembayaran kasbon')) {
-      showToast(`Pembayaran ${formatRupiah(actualPay)} tersinkron!`);
-    }
+    if (!dbError(error, 'kasbon')) showToast(`Pembayaran ${formatRupiah(actualPay)} tersinkron!`);
   };
 
   const handleAddKasbon = async (e) => {
     e.preventDefault();
     const cust = customers.find((c) => c.id === newForm.customerId);
     if (!cust) return;
-    const newK = {
-      id: `KSB-${String(Date.now()).slice(-5)}`,
-      customerId: cust.id,
-      customerName: cust.name,
-      transactionId: 'Manual',
-      date: new Date().toISOString(),
-      totalAmount: Number(newForm.amount) || 0,
-      paidAmount: 0,
-      note: newForm.note.trim() || 'Catatan kasbon manual',
-      payments: [],
-    };
+    const newK = { id: `KSB-${String(Date.now()).slice(-5)}`, customerId: cust.id, customerName: cust.name, transactionId: 'Manual', date: new Date().toISOString(), totalAmount: Number(newForm.amount) || 0, paidAmount: 0, note: newForm.note.trim() || 'Kasbon manual', payments: [] };
     setKasbons((prev) => [newK, ...prev]);
     setAddModal(false);
-    setNewForm({ customerId: customers[0]?.id || '', amount: '', note: '' });
-
     const { error } = await supabase.from('kasbons').insert(toDbKasbon(newK));
-    if (!dbError(error, 'kasbon')) {
-      showToast('Kasbon baru berhasil dicatat & tersinkron!');
-    }
+    if (!dbError(error, 'kasbon')) showToast('Kasbon dicatat!');
   };
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="bg-blue-950 text-white rounded-2xl p-4">
-          <div className="text-xs text-blue-200">Total Sisa Piutang</div>
-          <div className="text-2xl font-bold mt-1">{formatRupiah(totalPiutang)}</div>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <div className="text-xs text-slate-500">Pelanggan Belum Lunas</div>
-          <div className="text-2xl font-bold text-amber-600 mt-1">{belumLunasCount} Catatan</div>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <div className="text-xs text-slate-500">Total Sudah Dibayar</div>
-          <div className="text-2xl font-bold text-emerald-700 mt-1">{formatRupiah(totalTerbayar)}</div>
-        </div>
+        <div className="bg-blue-950 text-white rounded-2xl p-4"><div className="text-xs text-blue-200">Total Sisa Piutang</div><div className="text-2xl font-bold mt-1">{formatRupiah(totalPiutang)}</div></div>
+        <div className="bg-white border border-slate-200 rounded-2xl p-4"><div className="text-xs text-slate-500">Belum Lunas</div><div className="text-2xl font-bold text-amber-600 mt-1">{belumLunasCount} Catatan</div></div>
+        <div className="bg-white border border-slate-200 rounded-2xl p-4"><div className="text-xs text-slate-500">Sudah Dibayar</div><div className="text-2xl font-bold text-emerald-700 mt-1">{formatRupiah(totalTerbayar)}</div></div>
       </div>
-
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
         <div className="p-4 border-b border-slate-200 flex items-center justify-between">
-          <h2 className="font-bold text-sm text-slate-800">Daftar Kasbon Pelanggan</h2>
-          <button
-            onClick={() => setAddModal(true)}
-            className="px-3.5 py-2 rounded-xl bg-blue-900 text-white text-xs font-semibold flex items-center gap-1.5"
-          >
-            <Plus className="w-4 h-4" /> Catat Kasbon
-          </button>
+          <h2 className="font-bold text-sm">Daftar Kasbon Pelanggan</h2>
+          <button onClick={() => setAddModal(true)} className="px-3.5 py-2 rounded-xl bg-blue-900 text-white text-xs font-semibold flex items-center gap-1.5"><Plus className="w-4 h-4" /> Catat Kasbon</button>
         </div>
         <div className="divide-y divide-slate-100">
           {kasbons.map((k) => {
@@ -2703,107 +2213,36 @@ function KasbonPage({ kasbons, setKasbons, customers, showToast, dbError }) {
             return (
               <div key={k.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-slate-800">{k.customerName}</span>
-                    <span
-                      className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${
-                        lunas ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'
-                      }`}
-                    >
-                      {lunas ? 'Lunas' : 'Belum Lunas'}
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-500 mt-0.5">
-                    {formatTanggal(k.date)} • {k.note}
-                  </div>
-                  <div className="text-xs text-slate-600 mt-1">
-                    Total: {formatRupiah(k.totalAmount)} • Dibayar: {formatRupiah(k.paidAmount)}
-                  </div>
+                  <div className="flex items-center gap-2"><span className="font-bold text-sm">{k.customerName}</span><span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${lunas ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>{lunas ? 'Lunas' : 'Belum Lunas'}</span></div>
+                  <div className="text-xs text-slate-500 mt-0.5">{formatTanggal(k.date)} • {k.note}</div>
                 </div>
                 <div className="flex items-center justify-between sm:justify-end gap-3">
-                  <div className="text-right">
-                    <div className="text-[11px] text-slate-500">Sisa Utang</div>
-                    <div className={`font-bold text-base ${lunas ? 'text-emerald-700' : 'text-red-600'}`}>
-                      {formatRupiah(sisa)}
-                    </div>
-                  </div>
-                  {!lunas && (
-                    <button
-                      onClick={() => {
-                        setPayModal(k);
-                        setPayAmount(String(sisa));
-                      }}
-                      className="px-3.5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold"
-                    >
-                      Bayar Cicilan
-                    </button>
-                  )}
+                  <div className="text-right"><div className="text-[11px] text-slate-500">Sisa</div><div className={`font-bold text-base ${lunas ? 'text-emerald-700' : 'text-red-600'}`}>{formatRupiah(sisa)}</div></div>
+                  {!lunas && <button onClick={() => { setPayModal(k); setPayAmount(String(sisa)); }} className="px-3.5 py-2 rounded-xl bg-blue-900 text-white text-xs font-semibold">Bayar</button>}
                 </div>
               </div>
             );
           })}
         </div>
       </div>
-
       {payModal && (
         <ModalWrapper title={`Bayar Kasbon: ${payModal.customerName}`} onClose={() => setPayModal(null)}>
           <form onSubmit={handlePay} className="space-y-3">
-            <div className="p-3 rounded-xl bg-blue-50 text-xs text-blue-900">
-              Sisa utang saat ini: <strong>{formatRupiah(payModal.totalAmount - payModal.paidAmount)}</strong>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Jumlah Bayar (Rp)</label>
-              <input
-                type="number"
-                min="1"
-                required
-                value={payAmount}
-                onChange={(e) => setPayAmount(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold"
-              />
-            </div>
-            <input
-              placeholder="Catatan pembayaran (misal: Transfer / Tunai)"
-              value={payNote}
-              onChange={(e) => setPayNote(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-            />
-            <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-900 text-white text-sm font-semibold">
-              Simpan Pembayaran
-            </button>
+            <input type="number" min="1" required value={payAmount} onChange={(e) => setPayAmount(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+            <input placeholder="Catatan pembayaran" value={payNote} onChange={(e) => setPayNote(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-900 text-white text-sm font-semibold">Simpan Pembayaran</button>
           </form>
         </ModalWrapper>
       )}
-
       {addModal && (
         <ModalWrapper title="Catat Kasbon Manual" onClose={() => setAddModal(false)}>
           <form onSubmit={handleAddKasbon} className="space-y-3">
-            <select
-              value={newForm.customerId}
-              onChange={(e) => setNewForm((f) => ({ ...f, customerId: e.target.value }))}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
-            >
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
+            <select value={newForm.customerId} onChange={(e) => setNewForm((f) => ({ ...f, customerId: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
-            <input
-              type="number"
-              required
-              placeholder="Nominal Utang (Rp)"
-              value={newForm.amount}
-              onChange={(e) => setNewForm((f) => ({ ...f, amount: e.target.value }))}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-            />
-            <input
-              placeholder="Keterangan"
-              value={newForm.note}
-              onChange={(e) => setNewForm((f) => ({ ...f, note: e.target.value }))}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-            />
-            <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-900 text-white text-sm font-semibold">
-              Simpan Kasbon
-            </button>
+            <input type="number" required placeholder="Nominal Utang (Rp)" value={newForm.amount} onChange={(e) => setNewForm((f) => ({ ...f, amount: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <input placeholder="Keterangan" value={newForm.note} onChange={(e) => setNewForm((f) => ({ ...f, note: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-900 text-white text-sm font-semibold">Simpan</button>
           </form>
         </ModalWrapper>
       )}
@@ -2816,361 +2255,744 @@ function KasbonPage({ kasbons, setKasbons, customers, showToast, dbError }) {
 // ============================================================================
 function LaporanPage({ transactions, products, settings, showToast }) {
   const [period, setPeriod] = useState('semua');
-
   const validTx = useMemo(() => {
     const now = new Date();
     return transactions.filter((t) => {
       if (t.status === 'batal') return false;
       const d = new Date(t.date);
-      if (period === 'hari') {
-        return d.toDateString() === now.toDateString();
-      }
-      if (period === 'minggu') {
-        const diff = (now - d) / (1000 * 60 * 60 * 24);
-        return diff <= 7;
-      }
-      if (period === 'bulan') {
-        return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-      }
+      if (period === 'hari') return d.toDateString() === now.toDateString();
+      if (period === 'minggu') return (now - d) / (1000 * 60 * 60 * 24) <= 7;
+      if (period === 'bulan') return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
       return true;
     });
   }, [transactions, period]);
 
   const totalPenjualan = validTx.reduce((s, t) => s + t.total, 0);
-  const totalModal = validTx.reduce((s, t) => s + (t.totalCost || 0), 0);
-  const labaKotor = totalPenjualan - totalModal;
-  const nilaiStok = products
-    .filter((p) => p.type === 'barang')
-    .reduce((s, p) => s + p.stock * p.cost, 0);
-
+  const labaKotor = validTx.reduce((s, t) => s + (t.total - (t.totalCost || 0)), 0);
+  const nilaiStok = products.filter((p) => p.type === 'barang').reduce((s, p) => s + p.stock * p.cost, 0);
   const chartData = useMemo(() => {
     const map = {};
-    validTx.forEach((t) => {
-      const label = formatTanggal(t.date, false);
-      map[label] = (map[label] || 0) + t.total;
-    });
+    validTx.forEach((t) => { const lbl = formatTanggal(t.date, false); map[lbl] = (map[lbl] || 0) + t.total; });
     return Object.entries(map).map(([tanggal, omzet]) => ({ tanggal, omzet }));
-  }, [validTx]);
-
-  const topProducts = useMemo(() => {
-    const counts = {};
-    validTx.forEach((t) => {
-      t.items.forEach((i) => {
-        if (!counts[i.name]) counts[i.name] = { name: i.name, qty: 0, revenue: 0 };
-        counts[i.name].qty += i.qty;
-        counts[i.name].revenue += i.qty * i.price;
-      });
-    });
-    return Object.values(counts).sort((a, b) => b.qty - a.qty).slice(0, 5);
   }, [validTx]);
 
   const handleExportCSV = () => {
     const headers = ['No Transaksi', 'Tanggal', 'Pelanggan', 'Metode', 'Total', 'Laba Kotor'];
-    const rows = validTx.map((t) => [
-      t.id,
-      formatTanggal(t.date),
-      t.customerName,
-      t.paymentMethod.toUpperCase(),
-      t.total,
-      t.total - (t.totalCost || 0),
-    ]);
+    const rows = validTx.map((t) => [t.id, formatTanggal(t.date), t.customerName, t.paymentMethod.toUpperCase(), t.total, t.total - (t.totalCost || 0)]);
     const csv = [headers, ...rows].map((r) => r.map((v) => `"${v}"`).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Laporan_${settings.storeName.replace(/\s+/g, '_')}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Laporan Excel (CSV) berhasil diunduh!');
+    const a = document.createElement('a'); a.href = url; a.download = `Laporan_${settings.storeName.replace(/\s+/g, '_')}.csv`; a.click(); URL.revokeObjectURL(url);
+    showToast('Laporan Excel (CSV) diunduh!');
   };
 
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex gap-1.5 bg-white p-1 rounded-xl border border-slate-200 overflow-x-auto">
-          {[
-            { id: 'hari', label: 'Hari Ini' },
-            { id: 'minggu', label: '7 Hari' },
-            { id: 'bulan', label: 'Bulan Ini' },
-            { id: 'semua', label: 'Semua' },
-          ].map((f) => (
-            <button
-              key={f.id}
-              onClick={() => setPeriod(f.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap ${
-                period === f.id ? 'bg-blue-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              {f.label}
-            </button>
+          {[{ id: 'hari', label: 'Hari Ini' }, { id: 'minggu', label: '7 Hari' }, { id: 'bulan', label: 'Bulan Ini' }, { id: 'semua', label: 'Semua' }].map((f) => (
+            <button key={f.id} onClick={() => setPeriod(f.id)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap ${period === f.id ? 'bg-blue-900 text-white' : 'text-slate-600'}`}>{f.label}</button>
           ))}
         </div>
         <div className="flex gap-2">
-          <button
-            onClick={handleExportCSV}
-            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5"
-          >
-            <Download className="w-4 h-4" /> Ekspor Excel (CSV)
-          </button>
-          <button
-            onClick={() => window.print()}
-            className="px-3.5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1.5"
-          >
-            <FileText className="w-4 h-4" /> Cetak / PDF
-          </button>
+          <button onClick={handleExportCSV} className="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5"><Download className="w-4 h-4" /> Ekspor CSV</button>
+          <button onClick={() => window.print()} className="px-3.5 py-2 rounded-xl bg-blue-900 text-white text-xs font-semibold flex items-center gap-1.5"><FileText className="w-4 h-4" /> Cetak / PDF</button>
         </div>
       </div>
-
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-blue-950 text-white rounded-2xl p-4">
-          <div className="text-xs text-blue-200">Total Penjualan</div>
-          <div className="text-lg sm:text-xl font-bold mt-1">{formatRupiah(totalPenjualan)}</div>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <div className="text-xs text-slate-500">Laba Kotor</div>
-          <div className="text-lg sm:text-xl font-bold text-emerald-700 mt-1">{formatRupiah(labaKotor)}</div>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <div className="text-xs text-slate-500">Jumlah Transaksi</div>
-          <div className="text-lg sm:text-xl font-bold text-slate-800 mt-1">{validTx.length}</div>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <div className="text-xs text-slate-500">Nilai Modal Stok</div>
-          <div className="text-lg sm:text-xl font-bold text-blue-900 mt-1">{formatRupiah(nilaiStok)}</div>
-        </div>
+        <div className="bg-blue-950 text-white rounded-2xl p-4"><div className="text-xs text-blue-200">Total Penjualan</div><div className="text-lg sm:text-xl font-bold mt-1">{formatRupiah(totalPenjualan)}</div></div>
+        <div className="bg-white border border-slate-200 rounded-2xl p-4"><div className="text-xs text-slate-500">Laba Kotor</div><div className="text-lg sm:text-xl font-bold text-emerald-700 mt-1">{formatRupiah(labaKotor)}</div></div>
+        <div className="bg-white border border-slate-200 rounded-2xl p-4"><div className="text-xs text-slate-500">Transaksi</div><div className="text-lg sm:text-xl font-bold mt-1">{validTx.length}</div></div>
+        <div className="bg-white border border-slate-200 rounded-2xl p-4"><div className="text-xs text-slate-500">Nilai Modal Stok</div><div className="text-lg sm:text-xl font-bold text-blue-900 mt-1">{formatRupiah(nilaiStok)}</div></div>
       </div>
-
       <div className="bg-white rounded-2xl border border-slate-200 p-4">
-        <h3 className="font-bold text-sm text-slate-800 mb-3">Grafik Omzet Penjualan</h3>
+        <h3 className="font-bold text-sm mb-3">Grafik Omzet Penjualan</h3>
         <div className="relative h-64">
-          {chartData.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-sm text-slate-400">
-              Belum ada data penjualan pada periode ini.
-            </div>
-          ) : (
+          {chartData.length === 0 ? <div className="h-full flex items-center justify-center text-sm text-slate-400">Belum ada data.</div> : (
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="tanggal" tick={{ fontSize: 12 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip formatter={(val) => formatRupiah(val)} />
-                <Bar dataKey="omzet" fill="#1e3a8a" radius={[6, 6, 0, 0]} />
-              </BarChart>
+              <BarChart data={chartData}><CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" /><XAxis dataKey="tanggal" tick={{ fontSize: 12 }} /><YAxis tick={{ fontSize: 11 }} /><Tooltip formatter={(val) => formatRupiah(val)} /><Bar dataKey="omzet" fill="#1e3a8a" radius={[6, 6, 0, 0]} /></BarChart>
             </ResponsiveContainer>
           )}
         </div>
-      </div>
-
-      <div className="bg-white rounded-2xl border border-slate-200 p-4">
-        <h3 className="font-bold text-sm text-slate-800 mb-3">Produk Terlaris</h3>
-        {topProducts.length === 0 ? (
-          <p className="text-xs text-slate-500">Belum ada data produk terjual.</p>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {topProducts.map((p, idx) => (
-              <div key={p.name} className="py-2.5 flex items-center justify-between text-sm">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-900 text-xs font-bold flex items-center justify-center">
-                    {idx + 1}
-                  </span>
-                  <span className="font-medium text-slate-800">{p.name}</span>
-                </div>
-                <div className="text-right">
-                  <div className="font-bold text-blue-900">{p.qty} terjual</div>
-                  <div className="text-xs text-slate-500">{formatRupiah(p.revenue)}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </div>
   );
 }
 
 // ============================================================================
-// 6. HALAMAN PENGATURAN
+// 6. PENGATURAN
 // ============================================================================
 function PengaturanPage({ settings, setSettings, onResetDemo, showToast, dbError }) {
   const [form, setForm] = useState(settings);
-  const [btStatus, setBtStatus] = useState(settings.printerName || 'Belum terhubung');
-
-  useEffect(() => {
-    setForm(settings);
-    setBtStatus(settings.printerName || 'Belum terhubung');
-  }, [settings]);
+  useEffect(() => { setForm(settings); }, [settings]);
 
   const handleSave = async (e) => {
     e.preventDefault();
-    const updated = { ...form, printerName: btStatus };
-    setSettings(updated);
-    const { error } = await supabase.from('settings').upsert({ id: 1, data: updated });
-    if (!dbError(error, 'pengaturan')) {
-      showToast('Pengaturan toko disimpan & tersinkron!');
-    }
-  };
-
-  const handleConnectPrinter = async () => {
-    try {
-      if (navigator.bluetooth && navigator.bluetooth.requestDevice) {
-        const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true });
-        setBtStatus(device.name || 'Printer Bluetooth Terhubung');
-        showToast(`Terhubung ke ${device.name || 'Printer Bluetooth'}`);
-      } else {
-        setBtStatus('Simulasi Printer 58mm (Siap)');
-        showToast('Peramban tidak mendukung Web Bluetooth. Mode cetak standar aktif.');
-      }
-    } catch (e) {
-      setBtStatus('Simulasi Printer 58mm (Siap)');
-      showToast('Koneksi Bluetooth dibatalkan. Anda tetap bisa mencetak lewat tombol Cetak.');
-    }
+    setSettings(form);
+    const { error } = await supabase.from('settings').upsert({ id: 1, data: form });
+    if (!dbError(error, 'pengaturan')) showToast('Pengaturan disimpan & tersinkron!');
   };
 
   return (
     <form onSubmit={handleSave} className="space-y-4 max-w-3xl">
       <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
         <h2 className="font-bold text-base text-blue-950">Profil Toko</h2>
-        <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Nama Toko</label>
-          <input
-            value={form.storeName}
-            onChange={(e) => setForm((f) => ({ ...f, storeName: e.target.value }))}
-            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Alamat Toko</label>
-          <input
-            value={form.storeAddress}
-            onChange={(e) => setForm((f) => ({ ...f, storeAddress: e.target.value }))}
-            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Nomor Telepon / WhatsApp</label>
-          <input
-            value={form.storePhone}
-            onChange={(e) => setForm((f) => ({ ...f, storePhone: e.target.value }))}
-            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-          />
-        </div>
+        <input value={form.storeName} onChange={(e) => setForm((f) => ({ ...f, storeName: e.target.value }))} placeholder="Nama Toko" className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        <input value={form.storeAddress} onChange={(e) => setForm((f) => ({ ...f, storeAddress: e.target.value }))} placeholder="Alamat Toko" className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        <input value={form.storePhone} onChange={(e) => setForm((f) => ({ ...f, storePhone: e.target.value }))} placeholder="Nomor HP / WA" className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
       </div>
-
       <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-        <h2 className="font-bold text-base text-blue-950">Format Struk & Pembayaran</h2>
-        <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Pesan Atas Struk</label>
-          <input
-            value={form.receiptHeader}
-            onChange={(e) => setForm((f) => ({ ...f, receiptHeader: e.target.value }))}
-            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Pesan Bawah Struk</label>
-          <input
-            value={form.receiptFooter}
-            onChange={(e) => setForm((f) => ({ ...f, receiptFooter: e.target.value }))}
-            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Info Rekening Transfer</label>
-          <input
-            value={form.bankInfo}
-            onChange={(e) => setForm((f) => ({ ...f, bankInfo: e.target.value }))}
-            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-          />
-        </div>
-        <div className="flex flex-wrap gap-4 pt-1">
-          {['tunai', 'qris', 'transfer', 'kasbon'].map((m) => (
-            <label key={m} className="flex items-center gap-2 text-sm font-medium capitalize">
-              <input
-                type="checkbox"
-                checked={form.paymentMethods[m]}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    paymentMethods: { ...f.paymentMethods, [m]: e.target.checked },
-                  }))
-                }
-              />
-              {m}
-            </label>
-          ))}
+        <h2 className="font-bold text-base text-blue-950">Pajak, Biaya Layanan & Poin</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div><label className="text-xs text-slate-500">Pajak Default (%)</label><input type="number" min="0" value={form.defaultTaxPercent || 0} onChange={(e) => setForm((f) => ({ ...f, defaultTaxPercent: Number(e.target.value) || 0 }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+          <div><label className="text-xs text-slate-500">Biaya Layanan Default (Rp)</label><input type="number" min="0" value={form.defaultServiceFee || 0} onChange={(e) => setForm((f) => ({ ...f, defaultServiceFee: Number(e.target.value) || 0 }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+          <div><label className="text-xs text-slate-500">1 Poin tiap Belanja (Rp)</label><input type="number" min="1000" value={form.pointsPerAmount || 10000} onChange={(e) => setForm((f) => ({ ...f, pointsPerAmount: Number(e.target.value) || 10000 }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
         </div>
       </div>
-
       <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-        <h2 className="font-bold text-base text-blue-950">Manajemen Printer</h2>
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <div className="text-sm font-semibold text-slate-800">Status Printer Bluetooth</div>
-            <div className="text-xs text-slate-500">{btStatus}</div>
-          </div>
-          <button
-            type="button"
-            onClick={handleConnectPrinter}
-            className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-semibold flex items-center gap-1.5"
-          >
-            <Bluetooth className="w-4 h-4" /> Hubungkan Printer
-          </button>
-        </div>
+        <h2 className="font-bold text-base text-blue-950">Struk & Pembayaran</h2>
+        <input value={form.receiptFooter} onChange={(e) => setForm((f) => ({ ...f, receiptFooter: e.target.value }))} placeholder="Pesan Bawah Struk" className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        <input value={form.bankInfo} onChange={(e) => setForm((f) => ({ ...f, bankInfo: e.target.value }))} placeholder="Info Rekening Bank" className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
       </div>
-
       <div className="flex flex-col sm:flex-row gap-3">
-        <button
-          type="submit"
-          className="flex-1 py-3 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-sm"
-        >
-          Simpan Pengaturan
-        </button>
-        <button
-          type="button"
-          onClick={onResetDemo}
-          className="px-4 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-sm flex items-center justify-center gap-2"
-        >
-          <RefreshCw className="w-4 h-4" /> Reset Data Contoh
-        </button>
+        <button type="submit" className="flex-1 py-3 rounded-xl bg-blue-900 text-white font-bold text-sm">Simpan Pengaturan</button>
+        <button type="button" onClick={onResetDemo} className="px-4 py-3 rounded-xl border border-slate-300 bg-white font-semibold text-sm flex items-center justify-center gap-2"><RefreshCw className="w-4 h-4" /> Reset Data Contoh</button>
       </div>
     </form>
   );
 }
 
 // ============================================================================
-// 7. HALAMAN TAHAP 2 & TAHAP 3 (SIAP DIKEMBANGKAN)
+// TAHAP 2 — 1. PEMBELIAN BARANG & PEMASOK
 // ============================================================================
-function ComingSoonPage({ title, onBackToKasir }) {
+function PembelianDanPemasokPage({
+  products, setProducts, suppliers, setSuppliers,
+  purchases, setPurchases, debts, setDebts,
+  stockHistory, setStockHistory, upsertDoc, deleteDoc, showToast,
+}) {
+  const [tab, setTab] = useState('pembelian');
+  const [supModal, setSupModal] = useState(false);
+  const [supForm, setSupForm] = useState({ name: '', phone: '', address: '', notes: '' });
+  const [poModal, setPoModal] = useState(false);
+  const [poSupplierId, setPoSupplierId] = useState(suppliers[0]?.id || '');
+  const [poProductId, setPoProductId] = useState(products.find((p) => p.type === 'barang')?.id || '');
+  const [poQty, setPoQty] = useState('10');
+  const [poCost, setPoCost] = useState('');
+  const [poPaymentType, setPoPaymentType] = useState('tunai');
+  const [poDueDate, setPoDueDate] = useState(todayDateOnly(7));
+  const [poNote, setPoNote] = useState('');
+
+  const handleSaveSupplier = async (e) => {
+    e.preventDefault();
+    const s = { id: `sup-${Date.now()}`, ...supForm };
+    setSuppliers((prev) => [s, ...prev]);
+    setSupForm({ name: '', phone: '', address: '', notes: '' });
+    setSupModal(false);
+    await upsertDoc('suppliers', s, 'pemasok');
+    showToast('Pemasok baru ditambahkan!');
+  };
+
+  const handleSavePurchase = async (e) => {
+    e.preventDefault();
+    const sup = suppliers.find((s) => s.id === poSupplierId);
+    const prod = products.find((p) => p.id === poProductId);
+    if (!sup || !prod) return;
+    const qty = Math.max(1, Number(poQty) || 1);
+    const cost = Math.max(0, Number(poCost) || prod.cost || 0);
+    const total = qty * cost;
+    const nowIso = new Date().toISOString();
+    const po = {
+      id: `PO-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`,
+      date: nowIso,
+      supplierId: sup.id,
+      supplierName: sup.name,
+      paymentType: poPaymentType,
+      total,
+      note: poNote.trim() || `Pembelian ${prod.name}`,
+      items: [{ productId: prod.id, name: prod.name, qty, cost }],
+    };
+
+    const updatedProd = { ...prod, stock: prod.stock + qty, cost };
+    const log = { id: `STK-PO-${Date.now()}`, date: nowIso, productId: prod.id, productName: prod.name, change: qty, type: 'masuk', note: `Pembelian ${po.id} (${sup.name})` };
+
+    setPurchases((prev) => [po, ...prev]);
+    setProducts((prev) => prev.map((p) => (p.id === prod.id ? updatedProd : p)));
+    setStockHistory((prev) => [log, ...prev]);
+
+    await upsertDoc('purchases', po, 'pembelian');
+    await supabase.from('products').upsert(toDbProduct(updatedProd));
+    await supabase.from('stock_history').insert(toDbStock(log));
+
+    if (poPaymentType === 'tempo') {
+      const debt = {
+        id: `HTG-${String(Date.now()).slice(-4)}`,
+        supplierId: sup.id,
+        supplierName: sup.name,
+        purchaseId: po.id,
+        date: nowIso,
+        dueDate: poDueDate,
+        totalAmount: total,
+        paidAmount: 0,
+        note: `Tempo dari ${po.id}`,
+        payments: [],
+      };
+      setDebts((prev) => [debt, ...prev]);
+      await upsertDoc('debts', debt, 'hutang');
+    }
+
+    setPoModal(false);
+    setPoNote('');
+    showToast(`Pembelian disimpan! Stok ${prod.name} +${qty}.`);
+  };
+
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center max-w-lg mx-auto my-6 space-y-4">
-      <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-900 flex items-center justify-center mx-auto">
-        <Layers className="w-7 h-7" />
+    <div className="space-y-4">
+      <div className="flex gap-2 bg-white p-1.5 rounded-xl border border-slate-200 w-fit">
+        <button onClick={() => setTab('pembelian')} className={`px-4 py-2 rounded-lg text-sm font-semibold ${tab === 'pembelian' ? 'bg-blue-900 text-white' : 'text-slate-600'}`}>Pembelian Barang</button>
+        <button onClick={() => setTab('pemasok')} className={`px-4 py-2 rounded-lg text-sm font-semibold ${tab === 'pemasok' ? 'bg-blue-900 text-white' : 'text-slate-600'}`}>Data Pemasok ({suppliers.length})</button>
       </div>
-      <h2 className="text-xl font-bold text-blue-950">{title}</h2>
-      <p className="text-sm text-slate-600 leading-relaxed">
-        Menu <strong>{title}</strong> sudah disiapkan di navigasi dan akan diaktifkan penuh pada tahap pengembangan berikutnya. Semua fitur di NiagaKasir tersedia gratis tanpa batas.
-      </p>
-      <button
-        onClick={onBackToKasir}
-        className="px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold"
-      >
-        Kembali ke Layar Kasir
-      </button>
+
+      {tab === 'pembelian' ? (
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+            <h2 className="font-bold text-sm">Riwayat Pembelian Stok</h2>
+            <button onClick={() => { setPoSupplierId(suppliers[0]?.id || ''); const fp = products.find((p) => p.type === 'barang'); setPoProductId(fp?.id || ''); setPoCost(String(fp?.cost || 0)); setPoModal(true); }} className="px-3.5 py-2 rounded-xl bg-blue-900 text-white text-xs font-semibold flex items-center gap-1.5"><Plus className="w-4 h-4" /> Catat Pembelian</button>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {purchases.map((po) => (
+              <div key={po.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2"><span className="font-bold text-sm text-blue-950">{po.id}</span><span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${po.paymentType === 'tempo' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}`}>{po.paymentType === 'tempo' ? 'Tempo (Hutang)' : 'Tunai / Lunas'}</span></div>
+                  <div className="text-xs text-slate-500 mt-0.5">{formatTanggal(po.date)} • Pemasok: {po.supplierName}</div>
+                  <div className="text-xs text-slate-600 mt-0.5">{po.items.map((i) => `${i.name} (${i.qty} x ${formatRupiah(i.cost)})`).join(', ')}</div>
+                </div>
+                <div className="font-bold text-base text-blue-900">{formatRupiah(po.total)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+            <h2 className="font-bold text-sm">Daftar Pemasok (Supplier)</h2>
+            <button onClick={() => setSupModal(true)} className="px-3.5 py-2 rounded-xl bg-blue-900 text-white text-xs font-semibold flex items-center gap-1.5"><Plus className="w-4 h-4" /> Tambah Pemasok</button>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {suppliers.map((s) => {
+              const totalPo = purchases.filter((p) => p.supplierId === s.id).reduce((acc, p) => acc + p.total, 0);
+              return (
+                <div key={s.id} className="p-4 flex items-center justify-between gap-2">
+                  <div><div className="font-semibold text-sm">{s.name}</div><div className="text-xs text-slate-500">{s.phone} • {s.address}</div><div className="text-xs text-blue-700">{s.notes}</div></div>
+                  <div className="flex items-center gap-2">
+                    <div className="text-right"><div className="text-[11px] text-slate-500">Total Belanja</div><div className="text-sm font-bold text-blue-900">{formatRupiah(totalPo)}</div></div>
+                    <button onClick={async () => { setSuppliers((p) => p.filter((x) => x.id !== s.id)); await deleteDoc('suppliers', s.id); showToast('Pemasok dihapus.'); }} className="p-2 rounded-lg bg-red-50 text-red-600"><Trash2 className="w-4 h-4" /></button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {supModal && (
+        <ModalWrapper title="Tambah Pemasok" onClose={() => setSupModal(false)}>
+          <form onSubmit={handleSaveSupplier} className="space-y-3">
+            <input required placeholder="Nama Pemasok *" value={supForm.name} onChange={(e) => setSupForm((f) => ({ ...f, name: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <input required placeholder="No HP / WA *" value={supForm.phone} onChange={(e) => setSupForm((f) => ({ ...f, phone: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <input placeholder="Alamat" value={supForm.address} onChange={(e) => setSupForm((f) => ({ ...f, address: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <input placeholder="Catatan" value={supForm.notes} onChange={(e) => setSupForm((f) => ({ ...f, notes: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-900 text-white text-sm font-semibold">Simpan Pemasok</button>
+          </form>
+        </ModalWrapper>
+      )}
+
+      {poModal && (
+        <ModalWrapper title="Catat Pembelian Stok" onClose={() => setPoModal(false)}>
+          <form onSubmit={handleSavePurchase} className="space-y-3">
+            <select value={poSupplierId} onChange={(e) => setPoSupplierId(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+            <select value={poProductId} onChange={(e) => { setPoProductId(e.target.value); const p = products.find((x) => x.id === e.target.value); if (p) setPoCost(String(p.cost)); }} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              {products.filter((p) => p.type === 'barang').map((p) => <option key={p.id} value={p.id}>{p.name} (Stok: {p.stock})</option>)}
+            </select>
+            <div className="grid grid-cols-2 gap-2">
+              <input type="number" min="1" required placeholder="Jumlah" value={poQty} onChange={(e) => setPoQty(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              <input type="number" min="0" required placeholder="Harga Beli / pcs" value={poCost} onChange={(e) => setPoCost(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setPoPaymentType('tunai')} className={`py-2 rounded-xl border text-xs font-semibold ${poPaymentType === 'tunai' ? 'bg-blue-900 text-white' : 'bg-white'}`}>Tunai / Lunas</button>
+              <button type="button" onClick={() => setPoPaymentType('tempo')} className={`py-2 rounded-xl border text-xs font-semibold ${poPaymentType === 'tempo' ? 'bg-amber-600 text-white' : 'bg-white'}`}>Tempo (Hutang)</button>
+            </div>
+            {poPaymentType === 'tempo' && (
+              <div><label className="text-xs text-slate-500">Jatuh Tempo</label><input type="date" value={poDueDate} onChange={(e) => setPoDueDate(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+            )}
+            <input value={poNote} onChange={(e) => setPoNote(e.target.value)} placeholder="Catatan pembelian" className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <div className="p-3 bg-blue-50 rounded-xl flex justify-between text-sm font-bold text-blue-950"><span>Total Pembelian</span><span>{formatRupiah((Number(poQty) || 0) * (Number(poCost) || 0))}</span></div>
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-900 text-white text-sm font-semibold">Simpan & Tambah Stok</button>
+          </form>
+        </ModalWrapper>
+      )}
     </div>
   );
 }
 
-// --- MODAL HELPER ---
+// ============================================================================
+// TAHAP 2 — 2. HUTANG KE PEMASOK
+// ============================================================================
+function HutangPage({ debts, setDebts, suppliers, upsertDoc, showToast }) {
+  const [payModal, setPayModal] = useState(null);
+  const [payAmt, setPayAmt] = useState('');
+  const [addModal, setAddModal] = useState(false);
+  const [form, setForm] = useState({ supplierId: suppliers[0]?.id || '', amount: '', dueDate: todayDateOnly(7), note: '' });
+
+  const totalHutang = debts.reduce((s, d) => s + Math.max(0, d.totalAmount - d.paidAmount), 0);
+
+  const handlePay = async (e) => {
+    e.preventDefault();
+    const amt = Math.min(Number(payAmt) || 0, payModal.totalAmount - payModal.paidAmount);
+    if (amt <= 0) return;
+    const updated = { ...payModal, paidAmount: payModal.paidAmount + amt, payments: [...(payModal.payments || []), { id: `DPAY-${Date.now()}`, date: new Date().toISOString(), amount: amt, note: 'Pembayaran cicilan' }] };
+    setDebts((prev) => prev.map((d) => (d.id === payModal.id ? updated : d)));
+    setPayModal(null);
+    await upsertDoc('debts', updated, 'hutang');
+    showToast(`Pembayaran hutang ${formatRupiah(amt)} dicatat!`);
+  };
+
+  const handleAdd = async (e) => {
+    e.preventDefault();
+    const sup = suppliers.find((s) => s.id === form.supplierId);
+    if (!sup) return;
+    const d = { id: `HTG-${Date.now()}`, supplierId: sup.id, supplierName: sup.name, purchaseId: 'Manual', date: new Date().toISOString(), dueDate: form.dueDate, totalAmount: Number(form.amount) || 0, paidAmount: 0, note: form.note, payments: [] };
+    setDebts((prev) => [d, ...prev]);
+    setAddModal(false);
+    await upsertDoc('debts', d, 'hutang');
+    showToast('Hutang pemasok dicatat!');
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-blue-950 text-white rounded-2xl p-4 flex items-center justify-between">
+        <div><div className="text-xs text-blue-200">Total Sisa Hutang ke Pemasok</div><div className="text-2xl font-bold mt-1">{formatRupiah(totalHutang)}</div></div>
+        <button onClick={() => setAddModal(true)} className="px-3.5 py-2 rounded-xl bg-white text-blue-950 text-xs font-bold">+ Catat Hutang</button>
+      </div>
+      <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">
+        {debts.map((d) => {
+          const sisa = Math.max(0, d.totalAmount - d.paidAmount);
+          const lunas = sisa === 0;
+          return (
+            <div key={d.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2"><span className="font-bold text-sm">{d.supplierName}</span><span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${lunas ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>{lunas ? 'Lunas' : 'Belum Lunas'}</span></div>
+                <div className="text-xs text-slate-500 mt-0.5">Jatuh tempo: <strong>{d.dueDate}</strong> • {d.note}</div>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="text-right"><div className="text-[11px] text-slate-500">Sisa</div><div className={`font-bold text-base ${lunas ? 'text-emerald-700' : 'text-red-600'}`}>{formatRupiah(sisa)}</div></div>
+                {!lunas && <button onClick={() => { setPayModal(d); setPayAmt(String(sisa)); }} className="px-3.5 py-2 rounded-xl bg-blue-900 text-white text-xs font-semibold">Bayar</button>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {payModal && (
+        <ModalWrapper title={`Bayar Hutang: ${payModal.supplierName}`} onClose={() => setPayModal(null)}>
+          <form onSubmit={handlePay} className="space-y-3">
+            <input type="number" min="1" required value={payAmt} onChange={(e) => setPayAmt(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-900 text-white text-sm font-semibold">Simpan Pembayaran</button>
+          </form>
+        </ModalWrapper>
+      )}
+      {addModal && (
+        <ModalWrapper title="Catat Hutang Pemasok" onClose={() => setAddModal(false)}>
+          <form onSubmit={handleAdd} className="space-y-3">
+            <select value={form.supplierId} onChange={(e) => setForm((f) => ({ ...f, supplierId: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+            <input type="number" required placeholder="Nominal Hutang (Rp)" value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <input type="date" value={form.dueDate} onChange={(e) => setForm((f) => ({ ...f, dueDate: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <input placeholder="Catatan" value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-900 text-white text-sm font-semibold">Simpan</button>
+          </form>
+        </ModalWrapper>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// TAHAP 2 — 3. STOK OPNAME
+// ============================================================================
+function StokOpnamePage({ products, setProducts, opnames, setOpnames, stockHistory, setStockHistory, user, upsertDoc, showToast }) {
+  const barangList = products.filter((p) => p.type === 'barang');
+  const [physical, setPhysical] = useState({});
+
+  const handleApplyOpname = async () => {
+    const diffs = barangList
+      .map((p) => {
+        const raw = physical[p.id];
+        if (raw === undefined || raw === '') return null;
+        const fisik = Math.max(0, Number(raw));
+        const diff = fisik - p.stock;
+        return { product: p, sistem: p.stock, fisik, diff };
+      })
+      .filter((x) => x && x.diff !== 0);
+
+    if (diffs.length === 0) {
+      showToast('Tidak ada selisih stok fisik untuk disesuaikan.', 'error');
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const record = {
+      id: `OPN-${String(Date.now()).slice(-4)}`,
+      date: nowIso,
+      by: user.name,
+      items: diffs.map((d) => ({ productId: d.product.id, name: d.product.name, sistem: d.sistem, fisik: d.fisik, diff: d.diff })),
+    };
+
+    const updatedProds = diffs.map((d) => ({ ...d.product, stock: d.fisik }));
+    const logs = diffs.map((d) => ({ id: `STK-OPN-${Date.now()}-${d.product.id}`, date: nowIso, productId: d.product.id, productName: d.product.name, change: d.diff, type: d.diff >= 0 ? 'masuk' : 'keluar', note: `Stok Opname ${record.id}` }));
+
+    setProducts((prev) => prev.map((p) => updatedProds.find((u) => u.id === p.id) || p));
+    setStockHistory((prev) => [...logs, ...prev]);
+    setOpnames((prev) => [record, ...prev]);
+    setPhysical({});
+
+    await upsertDoc('stock_opnames', record, 'opname');
+    await supabase.from('products').upsert(updatedProds.map(toDbProduct));
+    await supabase.from('stock_history').insert(logs.map(toDbStock));
+    showToast(`Stok opname selesai! ${diffs.length} produk disesuaikan.`);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div><h2 className="font-bold text-sm">Hitung Stok Fisik (Stok Opname)</h2><p className="text-xs text-slate-500">Isi jumlah fisik di toko untuk melihat selisih otomatis.</p></div>
+          <button onClick={handleApplyOpname} className="px-4 py-2 rounded-xl bg-blue-900 text-white text-xs font-semibold">Terapkan Penyesuaian</button>
+        </div>
+        <div className="divide-y divide-slate-100">
+          {barangList.map((p) => {
+            const val = physical[p.id] ?? '';
+            const diff = val === '' ? null : Number(val) - p.stock;
+            return (
+              <div key={p.id} className="p-3.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-semibold text-sm truncate">{p.name}</div>
+                  <div className="text-xs text-slate-500">Stok sistem: <strong>{p.stock} {p.unit}</strong></div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <input type="number" min="0" placeholder={String(p.stock)} value={val} onChange={(e) => setPhysical((prev) => ({ ...prev, [p.id]: e.target.value }))} className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm text-center font-bold" />
+                  {diff !== null && (
+                    <span className={`text-xs font-bold px-2 py-1 rounded-lg ${diff === 0 ? 'bg-slate-100 text-slate-600' : diff > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
+                      {diff > 0 ? `+${diff}` : diff}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {opnames.length > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+          <h3 className="font-bold text-sm">Riwayat Stok Opname</h3>
+          {opnames.map((o) => (
+            <div key={o.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+              <div className="font-bold text-blue-950">{o.id} • {formatTanggal(o.date)} • Oleh: {o.by}</div>
+              <div className="text-slate-600 mt-1">{o.items.map((i) => `${i.name} (${i.sistem}→${i.fisik})`).join(', ')}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// TAHAP 2 — 4. PEMASARAN (KODE PROMO & BROADCAST WA)
+// ============================================================================
+function PemasaranPage({ promos, setPromos, customers, settings, upsertDoc, deleteDoc, showToast }) {
+  const [form, setForm] = useState({ code: '', type: 'percent', value: '10', minPurchase: '0', description: '' });
+  const [broadcastMsg, setBroadcastMsg] = useState(`Halo kak! Promo spesial di *${settings.storeName}* minggu ini. Pakai kode *HEMAT10* untuk diskon 10%!`);
+
+  const handleAddPromo = async (e) => {
+    e.preventDefault();
+    const p = { id: `prm-${Date.now()}`, code: form.code.trim().toUpperCase(), type: form.type, value: Number(form.value) || 0, minPurchase: Number(form.minPurchase) || 0, active: true, description: form.description.trim() };
+    setPromos((prev) => [p, ...prev]);
+    setForm({ code: '', type: 'percent', value: '10', minPurchase: '0', description: '' });
+    await upsertDoc('promos', p, 'promo');
+    showToast(`Kode promo ${p.code} ditambahkan!`);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <h2 className="font-bold text-sm flex items-center gap-2"><Tag className="w-4 h-4 text-blue-900" /> Kode Promo Kasir</h2>
+        <form onSubmit={handleAddPromo} className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <input required placeholder="KODE (cth: DISKON)" value={form.code} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))} className="px-3 py-2 rounded-xl border border-slate-300 text-xs uppercase" />
+          <select value={form.type} onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))} className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+            <option value="percent">Persen (%)</option><option value="nominal">Nominal (Rp)</option>
+          </select>
+          <input type="number" required placeholder="Nilai" value={form.value} onChange={(e) => setForm((f) => ({ ...f, value: e.target.value }))} className="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          <input type="number" placeholder="Min. Belanja" value={form.minPurchase} onChange={(e) => setForm((f) => ({ ...f, minPurchase: e.target.value }))} className="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          <button type="submit" className="col-span-2 sm:col-span-1 py-2 rounded-xl bg-blue-900 text-white text-xs font-semibold">+ Tambah</button>
+        </form>
+        <div className="divide-y divide-slate-100">
+          {promos.map((p) => (
+            <div key={p.id} className="py-2.5 flex items-center justify-between text-sm">
+              <div><span className="font-bold text-blue-900">{p.code}</span> <span className="text-xs text-slate-500">({p.type === 'percent' ? `${p.value}%` : formatRupiah(p.value)}, min. {formatRupiah(p.minPurchase)})</span></div>
+              <button onClick={async () => { setPromos((prev) => prev.filter((x) => x.id !== p.id)); await deleteDoc('promos', p.id); showToast('Promo dihapus.'); }} className="text-xs text-red-600 font-semibold">Hapus</button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <h2 className="font-bold text-sm flex items-center gap-2"><MessageCircle className="w-4 h-4 text-emerald-600" /> Broadcast Promo via WhatsApp</h2>
+        <textarea rows={3} value={broadcastMsg} onChange={(e) => setBroadcastMsg(e.target.value)} className="w-full p-3 rounded-xl border border-slate-300 text-sm" />
+        <div className="divide-y divide-slate-100">
+          {customers.map((c) => {
+            const waPhone = (c.phone || '').replace(/\D/g, '').replace(/^0/, '62');
+            return (
+              <div key={c.id} className="py-2.5 flex items-center justify-between gap-2 text-sm">
+                <div><div className="font-semibold">{c.name}</div><div className="text-xs text-slate-500">{c.phone} • {c.points || 0} poin</div></div>
+                <button onClick={() => window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(broadcastMsg)}`, '_blank', 'noopener,noreferrer')} className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1">
+                  <MessageCircle className="w-3.5 h-3.5" /> Kirim WA
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// TAHAP 2 — 5. KEUANGAN (ARUS KAS & LABA RUGI SEDERHANA)
+// ============================================================================
+function KeuanganPage({ transactions, purchases, financeEntries, setFinanceEntries, upsertDoc, deleteDoc, showToast }) {
+  const [form, setForm] = useState({ type: 'pengeluaran', category: 'Operasional', amount: '', note: '' });
+
+  const totalPenjualan = transactions.filter((t) => t.status !== 'batal').reduce((s, t) => s + t.total, 0);
+  const totalHpp = transactions.filter((t) => t.status !== 'batal').reduce((s, t) => s + (t.totalCost || 0), 0);
+  const totalPembelian = purchases.reduce((s, p) => s + p.total, 0);
+  const pemasukanLain = financeEntries.filter((f) => f.type === 'pemasukan').reduce((s, f) => s + Number(f.amount), 0);
+  const pengeluaranLain = financeEntries.filter((f) => f.type === 'pengeluaran').reduce((s, f) => s + Number(f.amount), 0);
+
+  const arusKas = totalPenjualan + pemasukanLain - totalPembelian - pengeluaranLain;
+  const labaBersih = totalPenjualan - totalHpp + pemasukanLain - pengeluaranLain;
+
+  const handleAdd = async (e) => {
+    e.preventDefault();
+    const entry = { id: `FIN-${Date.now()}`, date: new Date().toISOString(), type: form.type, category: form.category, amount: Number(form.amount) || 0, note: form.note.trim() || form.category };
+    setFinanceEntries((prev) => [entry, ...prev]);
+    setForm({ type: 'pengeluaran', category: 'Operasional', amount: '', note: '' });
+    await upsertDoc('finance_entries', entry, 'keuangan');
+    showToast('Catatan keuangan disimpan!');
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-blue-950 text-white rounded-2xl p-4"><div className="text-xs text-blue-200">Laba Bersih Estimasi</div><div className="text-lg font-bold mt-1">{formatRupiah(labaBersih)}</div></div>
+        <div className="bg-white border border-slate-200 rounded-2xl p-4"><div className="text-xs text-slate-500">Arus Kas Bersih</div><div className={`text-lg font-bold mt-1 ${arusKas >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>{formatRupiah(arusKas)}</div></div>
+        <div className="bg-white border border-slate-200 rounded-2xl p-4"><div className="text-xs text-slate-500">Total Pemasukan</div><div className="text-lg font-bold text-blue-900 mt-1">{formatRupiah(totalPenjualan + pemasukanLain)}</div></div>
+        <div className="bg-white border border-slate-200 rounded-2xl p-4"><div className="text-xs text-slate-500">Total Pengeluaran</div><div className="text-lg font-bold text-red-600 mt-1">{formatRupiah(totalPembelian + pengeluaranLain)}</div></div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <h2 className="font-bold text-sm">Catat Pemasukan / Pengeluaran Operasional</h2>
+        <form onSubmit={handleAdd} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <select value={form.type} onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))} className="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+            <option value="pengeluaran">Pengeluaran</option><option value="pemasukan">Pemasukan Lain</option>
+          </select>
+          <input type="number" required placeholder="Nominal (Rp)" value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} className="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <input required placeholder="Keterangan (mis: Listrik)" value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} className="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <button type="submit" className="py-2 rounded-xl bg-blue-900 text-white text-sm font-semibold">+ Catat</button>
+        </form>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">
+        {financeEntries.map((f) => (
+          <div key={f.id} className="p-3.5 flex items-center justify-between gap-2 text-sm">
+            <div className="flex items-center gap-2.5">
+              {f.type === 'pemasukan' ? <TrendingUp className="w-4 h-4 text-emerald-600" /> : <TrendingDown className="w-4 h-4 text-red-600" />}
+              <div><div className="font-semibold">{f.note}</div><div className="text-xs text-slate-500">{formatTanggal(f.date)} • {f.category}</div></div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className={`font-bold ${f.type === 'pemasukan' ? 'text-emerald-700' : 'text-red-600'}`}>{f.type === 'pemasukan' ? '+' : '-'}{formatRupiah(f.amount)}</span>
+              <button onClick={async () => { setFinanceEntries((p) => p.filter((x) => x.id !== f.id)); await deleteDoc('finance_entries', f.id); }} className="text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// TAHAP 2 — 6. MANAJEMEN STAFF
+// ============================================================================
+function StaffPage({ staffList, setStaffList, upsertDoc, deleteDoc, showToast }) {
+  const [form, setForm] = useState({ name: '', email: '', role: 'kasir' });
+  const handleAdd = async (e) => {
+    e.preventDefault();
+    const s = {
+      id: `stf-${Date.now()}`,
+      name: form.name.trim(),
+      email: form.email.trim().toLowerCase(),
+      role: form.role,
+      active: true,
+      permissions: form.role === 'pemilik'
+        ? { laporan: true, stok: true, refund: true, keuangan: true, pengaturan: true, staff: true }
+        : { laporan: false, stok: true, refund: false, keuangan: false, pengaturan: false, staff: false },
+    };
+    setStaffList((prev) => [...prev, s]);
+    setForm({ name: '', email: '', role: 'kasir' });
+    await upsertDoc('staff', s, 'staff');
+    showToast('Karyawan baru ditambahkan!');
+  };
+
+  const togglePerm = async (staff, key) => {
+    const updated = { ...staff, permissions: { ...staff.permissions, [key]: !staff.permissions?.[key] } };
+    setStaffList((prev) => prev.map((s) => (s.id === staff.id ? updated : s)));
+    await upsertDoc('staff', updated, 'hak akses');
+    showToast('Hak akses diperbarui!');
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <h2 className="font-bold text-sm">Tambah Karyawan / Staff</h2>
+        <form onSubmit={handleAdd} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <input required placeholder="Nama Karyawan" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <input required type="email" placeholder="Email Login" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} className="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))} className="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+            <option value="kasir">Kasir</option><option value="pemilik">Pemilik / Admin</option>
+          </select>
+          <button type="submit" className="py-2 rounded-xl bg-blue-900 text-white text-sm font-semibold">+ Tambah</button>
+        </form>
+      </div>
+      <div className="space-y-3">
+        {staffList.map((s) => (
+          <div key={s.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div><div className="font-bold text-sm">{s.name} <span className="text-[11px] bg-blue-100 text-blue-900 px-2 py-0.5 rounded-full ml-1 capitalize">{s.role}</span></div><div className="text-xs text-slate-500">{s.email}</div></div>
+              {staffList.length > 1 && <button onClick={async () => { setStaffList((p) => p.filter((x) => x.id !== s.id)); await deleteDoc('staff', s.id); showToast('Staff dihapus.'); }} className="p-2 rounded-lg bg-red-50 text-red-600"><Trash2 className="w-4 h-4" /></button>}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {['laporan', 'stok', 'refund', 'keuangan', 'pengaturan'].map((k) => (
+                <label key={k} className="flex items-center gap-1.5 text-xs bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-lg capitalize cursor-pointer">
+                  <input type="checkbox" checked={Boolean(s.permissions?.[k])} onChange={() => togglePerm(s, k)} /> {k}
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// TAHAP 2 — 7. SHIFT KASIR
+// ============================================================================
+function ShiftPage({ shifts, setShifts, transactions, user, upsertDoc, showToast }) {
+  const activeShift = shifts.find((s) => s.status === 'buka') || null;
+  const [openingCash, setOpeningCash] = useState('200000');
+  const [closingCash, setClosingCash] = useState('');
+
+  const cashSalesDuringShift = useMemo(() => {
+    if (!activeShift) return 0;
+    const start = new Date(activeShift.openedAt).getTime();
+    return transactions
+      .filter((t) => t.status !== 'batal' && t.paymentMethod === 'tunai' && new Date(t.date).getTime() >= start)
+      .reduce((s, t) => s + t.total, 0);
+  }, [activeShift, transactions]);
+
+  const expectedCash = activeShift ? Number(activeShift.openingCash) + cashSalesDuringShift : 0;
+
+  const handleOpenShift = async (e) => {
+    e.preventDefault();
+    const sh = { id: `SHF-${Date.now()}`, cashier: user.name, openedAt: new Date().toISOString(), closedAt: null, openingCash: Number(openingCash) || 0, closingCash: 0, cashSales: 0, diff: 0, status: 'buka' };
+    setShifts((prev) => [sh, ...prev]);
+    await upsertDoc('shifts', sh, 'shift');
+    showToast('Shift kasir dibuka!');
+  };
+
+  const handleCloseShift = async (e) => {
+    e.preventDefault();
+    const actual = Number(closingCash) || 0;
+    const updated = { ...activeShift, closedAt: new Date().toISOString(), closingCash: actual, cashSales: cashSalesDuringShift, expectedCash, diff: actual - expectedCash, status: 'tutup' };
+    setShifts((prev) => prev.map((s) => (s.id === activeShift.id ? updated : s)));
+    setClosingCash('');
+    await upsertDoc('shifts', updated, 'tutup shift');
+    showToast('Shift ditutup & direkap!');
+  };
+
+  return (
+    <div className="space-y-4">
+      {!activeShift ? (
+        <form onSubmit={handleOpenShift} className="bg-white rounded-2xl border border-slate-200 p-5 max-w-md space-y-3">
+          <h2 className="font-bold text-base text-blue-950">Buka Shift Kasir Baru</h2>
+          <div><label className="block text-xs font-semibold text-slate-600 mb-1">Kas Awal Laci (Rp)</label><input type="number" min="0" required value={openingCash} onChange={(e) => setOpeningCash(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-base font-bold" /></div>
+          <button type="submit" className="w-full py-3 rounded-xl bg-blue-900 text-white font-bold text-sm">Buka Shift Sekarang</button>
+        </form>
+      ) : (
+        <form onSubmit={handleCloseShift} className="bg-white rounded-2xl border border-blue-200 p-5 max-w-md space-y-3">
+          <div className="flex items-center justify-between"><h2 className="font-bold text-base text-blue-950">Shift Sedang Aktif</h2><span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-semibold">Buka</span></div>
+          <div className="text-xs text-slate-500">Kasir: {activeShift.cashier} • Mulai: {formatTanggal(activeShift.openedAt)}</div>
+          <div className="bg-blue-50 rounded-xl p-3 text-sm space-y-1">
+            <div className="flex justify-between"><span>Kas Awal</span><strong>{formatRupiah(activeShift.openingCash)}</strong></div>
+            <div className="flex justify-between"><span>Penjualan Tunai Shift</span><strong>{formatRupiah(cashSalesDuringShift)}</strong></div>
+            <div className="flex justify-between border-t border-blue-200 pt-1 text-blue-950"><span>Kas Sistem Seharusnya</span><strong>{formatRupiah(expectedCash)}</strong></div>
+          </div>
+          <div><label className="block text-xs font-semibold text-slate-600 mb-1">Kas Akhir Fisik di Laci (Rp)</label><input type="number" min="0" required value={closingCash} onChange={(e) => setClosingCash(e.target.value)} placeholder={String(expectedCash)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-base font-bold" /></div>
+          {closingCash !== '' && (
+            <div className={`text-xs font-bold p-2 rounded-lg text-center ${Number(closingCash) - expectedCash === 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>
+              Selisih Kas: {formatRupiah(Number(closingCash) - expectedCash)}
+            </div>
+          )}
+          <button type="submit" className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm">Tutup Shift & Rekap</button>
+        </form>
+      )}
+
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+        <h3 className="font-bold text-sm">Riwayat Shift</h3>
+        {shifts.length === 0 ? <p className="text-xs text-slate-500">Belum ada riwayat shift.</p> : shifts.map((s) => (
+          <div key={s.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex justify-between gap-2">
+            <div><div className="font-bold">{s.cashier} ({s.status})</div><div className="text-slate-500">{formatTanggal(s.openedAt)} {s.closedAt ? `→ ${formatTanggal(s.closedAt)}` : ''}</div></div>
+            <div className="text-right"><div>Awal: {formatRupiah(s.openingCash)}</div>{s.status === 'tutup' && <div className={s.diff === 0 ? 'text-emerald-700 font-bold' : 'text-red-600 font-bold'}>Selisih: {formatRupiah(s.diff)}</div>}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// TAHAP 3 — PLACEHOLDER
+// ============================================================================
+function ComingSoonPage({ title, onBackToKasir }) {
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center max-w-lg mx-auto my-6 space-y-4">
+      <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-900 flex items-center justify-center mx-auto"><Layers className="w-7 h-7" /></div>
+      <h2 className="text-xl font-bold text-blue-950">{title}</h2>
+      <p className="text-sm text-slate-600">Menu <strong>{title}</strong> dijadwalkan untuk Tahap 3. Seluruh fitur Tahap 1 & Tahap 2 sudah aktif penuh tanpa paywall!</p>
+      <button onClick={onBackToKasir} className="px-5 py-2.5 rounded-xl bg-blue-900 text-white text-sm font-semibold">Kembali ke Layar Kasir</button>
+    </div>
+  );
+}
+
 function ModalWrapper({ title, onClose, children }) {
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
         <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between bg-blue-950 text-white">
           <h3 className="font-bold text-sm">{title}</h3>
-          <button onClick={onClose} className="p-1 rounded-lg hover:bg-blue-900">
-            <X className="w-5 h-5" />
-          </button>
+          <button onClick={onClose} className="p-1 rounded-lg hover:bg-blue-900"><X className="w-5 h-5" /></button>
         </div>
         <div className="p-4 overflow-y-auto">{children}</div>
       </div>
